@@ -58,7 +58,7 @@ export async function dispatchHealthNews(
   try {
     const since = new Date(Date.now() - POST_WINDOW_DAYS * 86_400_000).toISOString();
     let query = admin.from('health_posts').select('id, title, source, state')
-      .eq('status', 'published').eq('category', 'official_update')
+      .eq('status', 'published').eq('category', 'official_update').eq('publication_date_verified', true)
       .gte('published_at', since).order('published_at', { ascending: false });
     if (options.postIds?.length) query = query.in('id', options.postIds);
     const { data: posts, error: postsError } = await query;

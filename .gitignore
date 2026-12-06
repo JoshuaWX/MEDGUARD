@@ -21,6 +21,7 @@ output/
 website/.astro/*.json
 coverage/
 *.log
+*.tsbuildinfo
 
 # Local Supabase state and generated Deno lockfiles
 supabase/.temp/
@@ -51,6 +52,7 @@ Thumbs.db
 NUL
 
 # Local-only experiments and handoff notes
+tmp/
 End-to-end-Medical-Chatbot-Generative-AI/
 virtualsenv.txt
 pitch/
@@ -66,3 +68,4 @@ prompt.txt
 
 .vercel
 .env*
+!partner-console/.env.example

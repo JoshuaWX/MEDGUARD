@@ -34,12 +34,18 @@ export function forecastKind(modelVersion: string | null): string {
 const LEVELS: RiskLevel[] = ['low', 'moderate', 'elevated', 'high'];
 const RISK_MAP_CACHE_FRESH_MS = 30 * 60 * 1000;
 
-export function useRiskMap() {
+export function useRiskMap(enabled = true) {
   const [rows, setRows] = useState<RiskRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (force = false) => {
+    if (!enabled) {
+      setRows([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     if (!supabase) {
       setError('Not configured');
       setLoading(false);
@@ -89,7 +95,7 @@ export function useRiskMap() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     void load();

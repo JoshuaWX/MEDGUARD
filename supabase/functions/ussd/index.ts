@@ -1,10 +1,9 @@
 /**
  * ussd — MedGuard feature-phone gateway (Africa's Talking USSD callback).
  *
- * Lets ANY phone (no app, no data) dial a short code and:
- *   1) Check projected disease risk for their state
- *   2) Subscribe to free SMS outbreak alerts for their state
- *   3) Read the latest OFFICIAL (NCDC/WHO) alert
+ * Pilot adapter for a future partner-approved feature-phone pathway.
+ * Unless USSD_PILOT_LIVE=true, it must not promise a subscription, delivery,
+ * or response. Public disease information comes from reviewed warnings only.
  *
  * This is MedGuard's last-mile reach: the people most exposed to Lassa/cholera
  * outbreaks are rural and on feature phones, so app-only alerting misses them.
@@ -15,9 +14,7 @@
  *   "CON " → keep the session open (expecting more input)
  *   "END " → terminate and show a final message
  *
- * Content safety (unchanged app stance): model output is framed as a PROJECTION,
- * never an outbreak confirmation or diagnosis; only verified_reports drive
- * "official" wording, always attributed. Written server-side (service role).
+ * Community observations remain private and unverified until a partner acts.
  */
 
 import { serve } from 'std/http/server';
@@ -35,10 +32,6 @@ function ussd(text: string, status = 200) {
     headers: { ...corsHeaders, 'Content-Type': 'text/plain; charset=utf-8' },
   });
 }
-
-const RISK_EMOJI: Record<string, string> = {
-  low: 'Low', moderate: 'Moderate', elevated: 'Elevated', high: 'High',
-};
 
 type UssdInput = { sessionId: string; phone: string; text: string };
 
@@ -106,67 +99,48 @@ serve(async (req: Request) => {
   const { phone, text } = input;
   const parts = text === '' ? [] : text.split('*');
   const nowIso = new Date().toISOString();
+  const pilotLive = (Deno.env.get('USSD_PILOT_LIVE') ?? '').toLowerCase() === 'true';
 
   try {
     // ── Root menu ─────────────────────────────────────────────────────────
     if (parts.length === 0) {
       return ussd(
-        'CON MedGuard — health alerts\n' +
-        '1. Disease risk near me\n' +
-        '2. Subscribe to free alerts\n' +
-        '3. Latest official alert\n' +
-        '4. Report health emergency\n' +
+        'CON MedGuard pilot\n' +
+        '1. Reviewed warning by state\n' +
+        '2. SMS pilot status\n' +
+        '3. Latest reviewed warning\n' +
+        '4. Share an observation\n' +
         '5. Health updates & tips',
       );
     }
 
     const choice = parts[0];
 
-    // ── 1. Disease risk near me ────────────────────────────────────────────
+    // ── 1. Reviewed warning by state ───────────────────────────────────────
     if (choice === '1') {
       if (parts.length === 1) return ussd('CON Enter your state (e.g. Ondo):');
       const state = normalizeState(parts[1]);
       if (!state) return ussd('END State not recognised. Dial again and enter e.g. Ondo, Lagos, Kano.');
 
-      // Latest active projection per disease for the state.
-      const { data: rows } = await admin
-        .from('risk_forecast')
-        .select('disease, projected_risk_level, generated_at')
+      const { data: warnings } = await admin
+        .from('pathway_reviewed_warnings')
+        .select('title,publisher,scope_description,publisher_published_at')
+        .eq('status', 'published')
+        .eq('is_training', false)
         .ilike('state', state)
+        .lte('valid_from', nowIso)
         .gt('valid_until', nowIso)
-        .order('generated_at', { ascending: false });
-
-      const seen = new Set<string>();
-      const lines: string[] = [];
-      for (const r of (rows ?? []) as Array<Record<string, string>>) {
-        const d = r.disease;
-        if (seen.has(d)) continue;
-        seen.add(d);
-        const label = RISK_EMOJI[r.projected_risk_level] ?? r.projected_risk_level;
-        lines.push(`${d[0].toUpperCase()}${d.slice(1)}: ${label}`);
-      }
-
-      // Official reports override tone with an attributed warning.
-      const { data: official } = await admin
-        .from('verified_reports')
-        .select('summary')
-        .eq('verification_status', 'verified')
-        .ilike('state', state)
-        .or(`expires_at.is.null,expires_at.gte.${nowIso}`)
+        .order('publisher_published_at', { ascending: false })
         .limit(1);
-
-      let msg = `END ${state} risk projection:\n`;
-      msg += lines.length ? lines.join('\n') : 'No active projection yet.';
-      if (official && official.length) {
-        msg += `\n! OFFICIAL: ${String(official[0].summary).slice(0, 80)}`;
-      }
-      msg += '\n(Projection, not a diagnosis. Src: NCDC/model)';
-      return ussd(msg);
+      if (!warnings?.length) return ussd(`END No current reviewed warning found for ${state}. This does not mean disease is absent.`);
+      const warning = warnings[0] as Record<string, string>;
+      return ussd(`END ${warning.publisher}: ${String(warning.title).slice(0, 90)}\nScope: ${String(warning.scope_description).slice(0, 90)}`);
     }
 
-    // ── 2. Subscribe to free alerts ────────────────────────────────────────
+    // ── 2. SMS pilot status ────────────────────────────────────────────────
     if (choice === '2') {
-      if (parts.length === 1) return ussd('CON Enter your state for free SMS alerts:');
+      if (!pilotLive) return ussd('END The SMS pilot is not live. This number was not subscribed. MedGuard needs an approved, funded partner pilot first.');
+      if (parts.length === 1) return ussd('CON Enter your state for the approved SMS pilot:');
       const state = normalizeState(parts[1]);
       if (!state) return ussd('END State not recognised. Dial again and enter e.g. Ondo, Lagos, Kano.');
       if (!phone) return ussd('END Could not read your number. Please try again.');
@@ -177,35 +151,34 @@ serve(async (req: Request) => {
       if (error) return ussd('END Could not subscribe right now. Please try again later.');
 
       return ussd(
-        `END Subscribed. You'll get FREE SMS alerts when ${state} disease risk rises, ` +
-        'plus official health updates. Reply STOP to any alert to opt out.',
+        `END Subscribed to approved ${state} pilot updates. Messages are based on reviewed warnings, not model risk. ` +
+        'Reply STOP to any message to opt out.',
       );
     }
 
     // ── 3. Latest official alert ───────────────────────────────────────────
     if (choice === '3') {
       const { data: official } = await admin
-        .from('verified_reports')
-        .select('state, summary, occurred_at')
-        .eq('verification_status', 'verified')
-        .or(`expires_at.is.null,expires_at.gte.${nowIso}`)
-        .order('occurred_at', { ascending: false })
+        .from('pathway_reviewed_warnings')
+        .select('state,title,publisher,scope_description,publisher_published_at')
+        .eq('status', 'published')
+        .eq('is_training', false)
+        .lte('valid_from', nowIso)
+        .gt('valid_until', nowIso)
+        .order('publisher_published_at', { ascending: false })
         .limit(1);
 
       if (!official || !official.length) {
-        return ussd('END No active official outbreak alerts right now. Stay safe.');
+        return ussd('END No current reviewed warning found. This does not mean disease is absent.');
       }
       const o = official[0] as Record<string, string>;
-      return ussd(`END OFFICIAL (NCDC/WHO) — ${o.state}:\n${String(o.summary).slice(0, 140)}`);
+      return ussd(`END ${o.publisher} — ${o.state}:\n${String(o.title).slice(0, 100)}\n${String(o.scope_description).slice(0, 80)}`);
     }
 
-    // ── 4. Report a health emergency ───────────────────────────────────────
-    // Citizen early-warning signal. NOT an ambulance dispatch, NOT a diagnosis:
-    // we collect state → town/LGA → nature, store it for partner outreach, and
-    // always tell the reporter to call 112 for immediate danger.
+    // ── 4. Private community observation ───────────────────────────────────
     if (choice === '4') {
       // Step 1: state
-      if (parts.length === 1) return ussd('CON Report a health emergency.\nEnter your State:');
+      if (parts.length === 1) return ussd('CON Share an unverified community observation.\nEnter your State:');
       const state = normalizeState(parts[1]);
       if (!state) return ussd('END State not recognised. Dial again and enter e.g. Ondo, Lagos, Kano.');
 
@@ -213,10 +186,10 @@ serve(async (req: Request) => {
       if (parts.length === 2) return ussd('CON Enter your Town/LGA:');
       const lga = parts[2].trim().slice(0, 60);
 
-      // Step 3: nature of emergency
+      // Step 3: observation category
       if (parts.length === 3) {
         return ussd(
-          'CON What is happening?\n' +
+          'CON What did you observe?\n' +
           '1. Many people sick\n' +
           '2. Death(s)\n' +
           '3. Unsafe water\n' +
@@ -230,14 +203,17 @@ serve(async (req: Request) => {
       const category = CATEGORY[parts[3]] ?? 'other';
       if (!phone) return ussd('END Could not read your number. Please try again.');
 
-      const { error } = await admin.from('emergency_reports').insert({
-        msisdn: phone, state, lga: lga || null, category, raw_text: text, status: 'new',
+      const { data: organization } = await admin.from('pathway_organizations').select('id').eq('status', 'active').ilike('operating_state', state).limit(1).maybeSingle();
+      const observation = category === 'mass_illness' ? 'Several people are reported sick in the selected area.' : category === 'death' ? 'A community death was reported for private review.' : category === 'unsafe_water' ? 'Unsafe water was reported in the selected area.' : 'Another community health concern was reported.';
+      const { error } = await admin.from('pathway_community_reports').insert({
+        reporter_type: 'community_member', state, lga: lga || null, observation,
+        assigned_organization_id: organization?.id ?? null, review_status: 'received',
       });
       if (error) return ussd('END Could not save your report right now. If in danger, call 112 now.');
 
       return ussd(
-        `END Report received for ${lga || state}. Health authorities are alerted to check the area. ` +
-        'If life is in danger NOW, call 112. (This is not an ambulance service.)',
+        `END Observation received for private review in ${lga || state}. It is not confirmed and no authority response is implied. ` +
+        'If life is in danger now, call 112. This is not an ambulance service.',
       );
     }
 

@@ -10,13 +10,13 @@ import React, { memo } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, Map as MapIcon, HeartPulse, User, type LucideIcon } from 'lucide-react-native';
+import { Home, Bell, HeartPulse, Activity, type LucideIcon } from 'lucide-react-native';
 
 import { MainTabParamList } from './types';
 import HomeScreen from '../screens/HomeScreen';
-import MapScreen from '../screens/MapScreen';
+import UpdatesScreen from '../screens/UpdatesScreen';
+import CareScreen from '../screens/CareScreen';
 import MyHealthScreen from '../screens/MyHealthScreen';
-import ProfileScreen from '../screens/ProfileScreen';
 import { useTheme } from '../hooks/useTheme';
 import { Colors, BorderRadius, FontSize, FontFamily, Shadows } from '../../theme';
 
@@ -65,10 +65,17 @@ function TabNavigator() {
         }}
       />
       <Tab.Screen
-        name="Map"
-        component={MapScreen}
+        name="Updates"
+        component={UpdatesScreen}
         options={{
-          tabBarIcon: ({ focused, color }) => <TabIcon Cmp={MapIcon} focused={focused} color={color} />,
+          tabBarIcon: ({ focused, color }) => <TabIcon Cmp={Bell} focused={focused} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Care"
+        component={CareScreen}
+        options={{
+          tabBarIcon: ({ focused, color }) => <TabIcon Cmp={HeartPulse} focused={focused} color={color} />,
         }}
       />
       <Tab.Screen
@@ -76,14 +83,7 @@ function TabNavigator() {
         component={MyHealthScreen}
         options={{
           tabBarLabel: 'Health',
-          tabBarIcon: ({ focused, color }) => <TabIcon Cmp={HeartPulse} focused={focused} color={color} />,
-        }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{
-          tabBarIcon: ({ focused, color }) => <TabIcon Cmp={User} focused={focused} color={color} />,
+          tabBarIcon: ({ focused, color }) => <TabIcon Cmp={Activity} focused={focused} color={color} />,
         }}
       />
     </Tab.Navigator>

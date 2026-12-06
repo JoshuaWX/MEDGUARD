@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install repository tooling
@@ -31,35 +31,23 @@ jobs:
       - name: Install website dependencies
         run: npm ci --prefix website
 
-      - name: Website typecheck and production build
-        run: npm run website:build
+      - name: Install partner dependencies
+        run: npm ci --prefix partner-console
 
-      - name: Mobile TypeScript
-        run: npm run mobile:typecheck
-
-      - name: Mobile behavior contracts
-        run: npm run mobile:test:contracts
-
-      - name: Edge notification tests
-        run: npm run edge:test:notifications
-
-      - name: Waitlist validation tests
-        run: npm run edge:test:waitlist
-
-      - name: Waitlist function typecheck
-        run: npm run edge:check:waitlist
+      - name: Verify applications and Edge functions
+        run: npm run verify
 
       - uses: supabase/setup-cli@v1
         with:
-          version: 2.112.0
+          version: 2.116.0
 
       - name: Start local Supabase
         run: supabase start
 
       - name: Reset and test database
         run: |
-          supabase db reset
-          supabase test db
+          supabase db reset --local
+          supabase test db --local
 
       - name: Database lint
-        run: supabase db lint --local --fail-on error
+        run: supabase db lint --local --schema public,private --fail-on error

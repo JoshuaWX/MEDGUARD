@@ -6,18 +6,13 @@ import type { BrainResult, BrainRiskLevel } from '../services/brain';
 import { useTheme } from '../hooks/useTheme';
 import Icon, { type IconName } from './Icon';
 
-type SignalTab = 'personal' | 'area';
-
 interface HealthSignalsCardProps {
   personal: BrainResult | null | undefined;
-  area: BrainResult | null | undefined;
-  areaName?: string | null;
   generatedAt?: string | null;
   loading?: boolean;
   error?: boolean;
   onRetry?: () => void;
   onOpenPersonal: () => void;
-  onOpenArea: () => void;
 }
 
 const LEVEL_META: Record<BrainRiskLevel, { color: string; icon: IconName }> = {
@@ -40,26 +35,20 @@ function freshness(value?: string | null): string {
 
 const HealthSignalsCard: React.FC<HealthSignalsCardProps> = ({
   personal,
-  area,
-  areaName,
   generatedAt,
   loading = false,
   error = false,
   onRetry,
   onOpenPersonal,
-  onOpenArea,
 }) => {
   const { isDark, colors } = useTheme();
-  const [tab, setTab] = useState<SignalTab>('personal');
   const [reduceMotion, setReduceMotion] = useState(true);
   const pulse = useRef(new RNAnimated.Value(0)).current;
-  const brain = tab === 'personal' ? personal : area;
-  const openReport = tab === 'personal' ? onOpenPersonal : onOpenArea;
+  const brain = personal;
+  const openReport = onOpenPersonal;
   const meta = brain ? LEVEL_META[brain.riskLevel] : LEVEL_META.Low;
   const updatedLabel = useMemo(() => freshness(generatedAt), [generatedAt]);
-  const sourceLabel = tab === 'personal'
-    ? 'Private check-in signal'
-    : brain?.signals?.find((signal) => signal.type === 'verified_report' || signal.type === 'risk_forecast')?.source || 'Area intelligence';
+  const sourceLabel = 'Private check-in summary';
 
   useEffect(() => {
     let mounted = true;
@@ -80,9 +69,7 @@ const HealthSignalsCard: React.FC<HealthSignalsCardProps> = ({
     return () => animation.stop();
   }, [brain, pulse, reduceMotion]);
 
-  const emptyCopy = tab === 'personal'
-    ? 'Complete a daily check-in to start building a private signal from your recent entries.'
-    : `Area conditions for ${areaName || 'your saved alert area'} are not available yet.`;
+  const emptyCopy = 'Complete a daily check-in to start a private summary of your recent entries.';
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, shadowColor: isDark ? '#000' : colors.shadow }]}>
@@ -109,36 +96,10 @@ const HealthSignalsCard: React.FC<HealthSignalsCardProps> = ({
           <Icon name="activity" size={19} color={colors.primary} />
         </View>
         <View style={styles.headerCopy}>
-          <Text style={[styles.eyebrow, { color: colors.textMuted }]}>AWARENESS, NOT DIAGNOSIS</Text>
-          <Text style={[styles.title, { color: colors.text }]}>Health Signals</Text>
+          <Text style={[styles.eyebrow, { color: colors.textMuted }]}>PERSONAL WELLNESS · NOT URGENCY</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Your check-in summary</Text>
         </View>
         <Text style={[styles.updated, { color: colors.textMuted }]}>{updatedLabel}</Text>
-      </View>
-
-      <View style={[styles.tabs, { backgroundColor: colors.surfaceSunken }]} accessibilityRole="tablist">
-        {([
-          { key: 'personal' as const, label: 'You', icon: 'heart-pulse' as const },
-          { key: 'area' as const, label: 'Your area', icon: 'map-pin' as const },
-        ]).map((item) => {
-          const selected = tab === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              onPress={() => setTab(item.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${item.label} health signal`}
-              style={({ pressed }) => [
-                styles.tab,
-                selected && { backgroundColor: colors.surface, borderColor: colors.border },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon name={item.icon} size={16} color={selected ? colors.primary : colors.textMuted} />
-              <Text style={[styles.tabLabel, { color: selected ? colors.text : colors.textMuted }]}>{item.label}</Text>
-            </Pressable>
-          );
-        })}
       </View>
 
       <View style={styles.body}>
@@ -157,8 +118,8 @@ const HealthSignalsCard: React.FC<HealthSignalsCardProps> = ({
           </View>
         ) : !brain ? (
           <View style={styles.centerState}>
-            <View style={[styles.stateIcon, { backgroundColor: colors.primaryTint }]}><Icon name={tab === 'personal' ? 'heart-pulse' : 'map-pin'} size={21} color={colors.primary} /></View>
-            <Text style={[styles.stateTitle, { color: colors.text }]}>{tab === 'personal' ? 'Build your signal' : 'No area signal yet'}</Text>
+            <View style={[styles.stateIcon, { backgroundColor: colors.primaryTint }]}><Icon name="heart-pulse" size={21} color={colors.primary} /></View>
+            <Text style={[styles.stateTitle, { color: colors.text }]}>Build your summary</Text>
             <Text style={[styles.stateText, { color: colors.textSecondary }]}>{emptyCopy}</Text>
           </View>
         ) : (
@@ -166,8 +127,8 @@ const HealthSignalsCard: React.FC<HealthSignalsCardProps> = ({
             <View style={styles.signalRow}>
               <View style={[styles.levelIcon, { backgroundColor: `${meta.color}1F` }]}><Icon name={meta.icon} size={20} color={meta.color} /></View>
               <View style={styles.signalHeading}>
-                <Text style={[styles.scope, { color: colors.textMuted }]}>{tab === 'personal' ? 'YOUR RECENT CHECK-INS' : `${brain.area || areaName || 'YOUR AREA'} · CURRENT CONDITIONS`}</Text>
-                <Text style={[styles.level, { color: colors.text }]}>{brain.riskLevel} signal</Text>
+                <Text style={[styles.scope, { color: colors.textMuted }]}>YOUR RECENT CHECK-INS</Text>
+                <Text style={[styles.level, { color: colors.text }]}>{brain.riskLevel} check-in pattern</Text>
               </View>
               <View style={[styles.levelPill, { backgroundColor: `${meta.color}1F` }]}><Text style={[styles.levelPillText, { color: meta.color }]}>{brain.confidence} confidence</Text></View>
             </View>
@@ -193,7 +154,7 @@ const HealthSignalsCard: React.FC<HealthSignalsCardProps> = ({
             )}
 
             <Pressable onPress={openReport} accessibilityRole="button" style={({ pressed }) => [styles.report, { borderTopColor: colors.border }, pressed && styles.pressed]}>
-              <Text style={[styles.reportText, { color: colors.primary }]}>View {tab === 'personal' ? 'your' : 'area'} report</Text>
+              <Text style={[styles.reportText, { color: colors.primary }]}>View your wellness report</Text>
               <Icon name="arrow-right" size={16} color={colors.primary} />
             </Pressable>
           </>

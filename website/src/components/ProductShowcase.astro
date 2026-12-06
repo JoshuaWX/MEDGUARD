@@ -1,9 +1,9 @@
 ---
 const routes = [
-  { id: 'app', status: 'Working now', title: 'Android app', copy: 'Read an attributed update with its place, source and date.', icon: 'phone' },
-  { id: 'notification', status: 'Working now', title: 'Notifications', copy: 'Choose whether a relevant update deserves an interruption.', icon: 'bell' },
-  { id: 'sms', status: 'Pilot next', title: 'SMS', copy: 'Short updates for people with limited internet access.', icon: 'message' },
-  { id: 'ussd', status: 'Pilot next', title: 'USSD', copy: 'Simple menus on feature phones, with telecom partners needed for a pilot.', icon: 'keypad' },
+  { id: 'app', status: 'Working now', title: 'Android app', copy: 'Shows the reviewed warning, exact scope, action guide, urgency check, and care route.', icon: 'phone' },
+  { id: 'notification', status: 'Working now', title: 'Notifications', copy: 'Only a current reviewed warning can notify a matching area. Training and research output cannot.', icon: 'bell' },
+  { id: 'sms', status: 'Pilot next', title: 'SMS', copy: 'A short attributed warning can be tested only with consent, delivery monitoring, funding, and a response owner.', icon: 'message' },
+  { id: 'ussd', status: 'Pilot next', title: 'USSD', copy: 'Feature-phone menus require telecom access, reviewed language, and an accountable partner workflow.', icon: 'keypad' },
 ];
 ---
 
@@ -17,8 +17,8 @@ const routes = [
     <article class="delivery-story__origin" aria-label="Illustrative attributed health update">
       <span class="delivery-story__origin-dot" aria-hidden="true"></span>
       <small>Attributed update</small>
-      <strong>Source, place and date stay visible.</strong>
-      <span>Illustrative signal</span>
+      <strong>Source, date, scope, and current action stay together.</strong>
+      <span>Reviewed warning</span>
     </article>
     <svg class="delivery-story__paths" viewBox="0 0 1000 430" preserveAspectRatio="none" aria-hidden="true">
       <path pathLength="1" d="M 235 213 C 375 213, 385 77, 520 77" />
@@ -41,7 +41,7 @@ const routes = [
     <p><span data-route-status>{routes[0].status}</span><strong data-route-title>{routes[0].title}</strong><em data-route-copy>{routes[0].copy}</em></p>
     <a class="button button--primary" href="#inquiry" data-inquiry-topic="pilot">Explore a delivery pilot</a>
   </div>
-  <p class="delivery-story__note">Every route keeps the source visible. SMS and USSD are not live services yet.</p>
+  <p class="delivery-story__note">The message must keep its meaning across channels. SMS and USSD are disabled until a reviewed pilot is operational.</p>
 </section>
 
 <script>

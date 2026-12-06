@@ -1,92 +1,86 @@
-# MEDGUARD product focus proposal
+# MedGuard product focus
 
-Date: 2026-09-07. Status: founder selected disease-prone Nigerian communities as the target audience; the product and release changes below remain proposals for discussion.
+Date: 2026-09-08. Status: accepted direction; validation and implementation remain in progress.
 
-## The purpose
+## Purpose
 
-Help people in disease-prone Nigerian communities receive and understand credible health warnings relevant to their area and take a practical preventive next step in time.
+MedGuard is an outbreak-guidance and care-navigation prototype for Nigerian communities. It is designed to reduce avoidable delay between a reviewed local health warning or relevant symptoms and an appropriate preventive or care action.
 
-The user promise is: **“Tell me what matters for health in my area, why I should trust it, and what I can do.”**
+The user promise is:
 
-This returns to the original local-awareness problem in `CLAUDE_CODE_HANDOFF.md`. The product hypothesis is that selecting relevant official information, explaining its meaning, and making the next step easy will be more useful than assembling more health features. Repository evidence supports this as a coherent direction; user demand and impact still need validation.
+> Show me whether this warning concerns my area, what I should do now, and where I can get appropriate help.
 
-## What the repository shows
+Cholera is the first validated disease pathway because prevention, dehydration, oral rehydration, urgent care, and outbreak-response services form a concrete journey. It is not MedGuard's permanent identity or exclusive disease scope. Once the underlying model is validated, MedGuard can add other infectious diseases pathway by pathway; each one requires its own reviewed sources, guidance, urgency logic, response services, and escalation responsibilities.
 
-- `README.md` describes local signals, official updates, check-ins, and nearby care together. The original proposal centres timely local information and preventive action.
-- `mobile-expo/src/screens/HomeScreen.tsx` places a greeting and environmental conditions before Health News and the area outlook, and gives chat a floating entry point.
-- `mobile-expo/src/navigation/TabNavigator.tsx` gives Home, Map, My Health, and Profile the main navigation positions. Alerts are a separate screen.
-- `mobile-expo/src/screens/MyHealthScreen.tsx` includes check-ins, streaks, steps, BMI, and cycle tracking. These introduce a personal-wellness purpose alongside public-health awareness.
-- `mobile-expo/src/screens/AlertsScreen.tsx` already separates official/reviewed reports from projections. That distinction is useful foundation work to preserve.
-- `ml/lassa_pipeline.py` models national Lassa risk and apportions it to states using historical shares. These are not independently learned state forecasts. This inspection did not reproduce model performance or assess statistical validity.
-- `website/src/pages/pilot.astro` already proposes testing relevance, understanding, action, and trust, and describes SMS/USSD as requiring partners. Earlier pitch files contain broader claims; they should not be treated as verified current capabilities.
+Read the [strategy](./strategy.md), supporting [cholera intervention research](./research/cholera-response-product-fit.md), [repository truth audit](./product-truth-audit.md), and [domain language](../CONTEXT.md).
 
-This is a product assessment from source and notes, not a live-device or production-service audit.
+## First audience
 
-## First audience and scope
+The proposed first community members are residents and caregivers in an accessible disease-prone community. Community health workers and local organisations may help deliver or explain the service. Clinical providers, public-health teams, and WASH organisations are response partners rather than generic “stakeholders.”
 
-The founder selected disease-prone Nigerian communities as the target audience, rather than a student-focused launch. Within those communities, households and caregivers are a proposed first user group; community health workers, clinics, and trusted local organisations may help reach them. The founder confirmed that Nigeria is the target but does not yet know which community or state is reachable for a pilot. Pilot access is unconfirmed. Do not assume all communities have the same languages, phone access, trusted messengers, or health priorities.
+The first discovery and usability work should occur in an accessible Kwara community. Remote interviews may include people with Borno outbreak-response experience, but MedGuard must not independently deploy in a conflict-affected area. A live pilot requires a local response partner.
 
-An undecided pilot location does not block defining the core experience or inspecting the existing official-update journey. Until access is established, prioritise source attribution, geographic scope, freshness, clear next steps, and truthful empty/error states. Keep delivery-channel selection open. Do not select a disease, promise nationwide service, or build new channel infrastructure merely to fill the gap in pilot knowledge.
+The selected channel must follow field research. The Android prototype can support demonstrations. SMS or USSD becomes a pilot channel only when a gateway, sender, budget, consent, opt-out, delivery monitoring, and response owner are operational.
 
-Choose one community, one delivery channel participants actually use, and one or two health topics with reliable relevant sources and reviewed guidance. Community recruitment does not imply community-level surveillance: state information must stay labelled as state information.
+## Focused experience
 
-Delivery must follow the audience. Use the Android prototype for the first test only if participants can and will use it. Investigate SMS, existing community messaging groups, and health-worker delivery against participants' actual access and trust. For a basic-phone audience, evaluate a bounded SMS pilot and its delivery costs before adding more app features. USSD can support checking or subscribing; SMS can deliver an opted-in warning. Neither channel is assumed to be operational nationwide. National reach remains a longer-term ambition.
+1. A community member selects an area and tested language or format.
+2. MedGuard shows a reviewed health warning with publisher, source, date, evidence status, geographic scope, and freshness.
+3. An action guide explains reviewed prevention and immediate-care steps.
+4. A structured urgency check identifies danger signs without diagnosing the person.
+5. MedGuard identifies a response-partner-verified response point or states honestly that local capability is unknown.
+6. The community member may explicitly consent to a minimal care handoff.
+7. A response point acknowledges the referral and records limited arrival or follow-up status.
+8. An authorised response partner may review community reports and decide whether to escalate them through the existing public-health workflow.
 
-## The core experience
+No current matching warning, stale information, unavailable sources, and unverified facilities are distinct states. None of them implies that an area is safe.
 
-1. Choose an area manually, with optional location assistance. The essential information should require minimal setup.
-2. See the most relevant current official update, including affected area, publisher, report date, and source link.
-3. Read a brief explanation and a small set of source-backed, reviewed next steps. Preserve the original meaning and make explanatory text distinguishable from the source.
-4. Open the source or a relevant care resource when needed.
-5. Opt into notifications for meaningful relevant changes, with easy controls.
+## Product boundaries
 
-The app's Home should answer this journey before offering secondary material. The same source, area, date, and action should survive delivery in a short message or through a community intermediary. No current matching report, stale information, and an unavailable source are distinct states. None should imply that an area is safe. Show the date of the underlying information separately from the last successful retrieval.
-
-Forecasts, if retained in the pilot, belong in a clearly separate experimental outlook with scope, horizon, and limitations. Do not blend them into a generic disease-risk verdict. Timeliness means reducing avoidable delay after evidence becomes available; “real time” and “before outbreaks happen” are not established capabilities.
-
-## Feature priorities
-
-| Feature | Proposed treatment | Reason |
+| Capability | V1 treatment | Reason |
 | --- | --- | --- |
-| Official updates, area matching, source/date/expiry | Perfect first | Establishes relevance and trust |
-| Plain-language prevention guidance | Perfect first | Turns an update into a useful next step |
-| Opt-in relevant notifications and delivery reliability | Perfect first | Information must reach people when it matters |
-| Freshness, missing-data states, low-data readability | Perfect first | Keeps the central promise understandable and dependable |
-| Health News and Alerts | Bring into one coherent reading journey | Users should not have to discover which screen contains relevant information |
-| Nearby care | Keep as a contextual action | Helps when an update calls for finding care; verify listing quality |
-| Weather and AQI | Secondary, relevant context only | Should earn attention through a specific useful action |
-| Disease-risk map and forecasts | Separate research/validation track | A map or model should improve a decision before becoming the product's main claim |
-| General AI chat | Pause expansion and deprioritise | An open-ended health assistant is a separate product; test alert-specific explanations first |
-| Check-ins, personal Brain, symptom trends | Defer from the first focused journey | Need evidence of incremental value and sufficient data; do not make daily logging a prerequisite for local updates |
-| Steps, BMI, cycle tracking, streaks | Set aside from the focused release | Serve a personal-wellness goal beyond this scope |
-| SMS/USSD | Audience-dependent delivery work | Essential if the chosen audience needs it; not another feature to add for its own sake |
+| Reviewed warnings, area matching, source, date and expiry | Perfect first | Establishes relevance and trust |
+| Reviewed prevention and immediate-care guidance | Perfect first | Connects information to action |
+| Structured urgency check | Build for the cholera pathway | Helps recognise danger without diagnosing |
+| Verified response-point directory | Build with a partner | A generic nearby clinic is not proof of relevant capability |
+| Consented care handoff | Build after the household journey | Connects awareness to an accountable service |
+| Meaningful notifications | Keep | Reduces delay after reviewed information is available |
+| Community reports | Partner-reviewed pilot only | Unverified observations cannot become public alerts |
+| SMS or USSD | Pilot-dependent | Requires operational and response ownership, not only code |
+| Weather and air quality | Secondary context | Cannot establish that a disease is present |
+| Disease forecasts and risk map | Internal research | Require independent prospective validation |
+| Open-ended AI chat | Narrow | Rework into urgency and care navigation |
+| Wellness score, steps, BMI, cycle and streaks | Keep in My Health | Useful owner-scoped records, but never evidence for a warning or input to the urgency check |
+| Full health records | Defer | A minimal handoff should be validated before EHR ambitions |
+| Hardware | Defer | Not required to test the warning-to-care hypothesis |
 
-“Set aside” is a scope recommendation, not an instruction to delete existing user records or immediately remove functionality.
+Personal health tools remain available in My Health. Their data stays owner-scoped and separate from reviewed warnings, community detection, and care urgency. Experimental code and data may remain in Research Lab while being removed from the focused public pathway.
 
-## How to work toward it
+## Research before live use
 
-### 1. Establish the need
+Interview approximately 15 people:
 
-Speak with 5–8 people from the chosen community about the last health warning they received: where it came from, whether it concerned their area, what was unclear, and what they did. Compare the proposed experience with the official page or message they already use. Choose an initial topic from these needs and source availability, not solely because a model already exists.
+- Six residents or caregivers.
+- Four clinicians, nurses, or community health workers.
+- Two surveillance or public-health officers.
+- Two WASH or community-organisation representatives.
+- One facility administrator.
 
-### 2. Perfect one complete journey
+Ask about the last real warning or diarrhoeal-illness journey: how information arrived, what was unclear, what action occurred, what delayed care, which services were available, and what a facility needed before arrival. Do not ask only whether participants like the interface.
 
-Move relevant updates and next steps to the centre of Home. Connect the alert list, detail, source, and relevant care action. Reduce competing entry points. Preserve existing attribution, privacy, and consent behaviour. Audit ingestion, location matching, freshness, and notification delivery for that exact journey before expanding coverage.
+## First evaluation
 
-Acceptance scenarios: current matching report; national advisory; report for another state; expired report; failed refresh; no GPS permission; notification opening the intended update; opt-out respected; forecast visibly distinct from an official report. These are future implementation checks, not tests run for this proposal.
+Use a clearly labelled historical or training warning unless a response partner approves a live exercise. Test whether participants can:
 
-### 3. Test usefulness before expanding
+- Identify whether the warning concerns their area.
+- Identify the publisher, date, and evidence status.
+- Recall the appropriate reviewed action.
+- Recognise an urgent symptom scenario.
+- Find the verified response point.
+- Understand and complete consent for a care handoff.
 
-Run a small usability pilot with roughly 10–20 consenting participants. Use labelled historical/example updates if no relevant event occurs; do not send simulated warnings as real alerts. A short pilot can test comprehension and usability, not prove outbreak prevention or lives saved.
+Also record source-to-delivery delay, stale or wrong-area messages, delivery failure, unavailable care, referral acknowledgement, and reasons for trust or distrust. A small usability pilot cannot prove outbreaks prevented or lives saved.
 
-Primary measure: the proportion of participants who can correctly identify whether an update concerns their area, identify its source and freshness, and explain an appropriate next step without help. A proposed initial usability gate is 8 of 10 participants succeeding within a minute; this is a working target, not an external standard.
+## Rule for future additions
 
-Also track source-to-delivery delay, wrong-area/duplicate/stale messages, misunderstood projections, and whether participants find the service worth receiving. Separate attempted delivery, confirmed receipt, opening an update, and self-reported action. Daily app opens and check-in streaks are weak success measures for an event-driven awareness service.
-
-If people understand the message but cannot act, investigate the missing resource or access barrier. If they already receive equally useful information elsewhere, revise the audience or delivery approach before building more.
-
-## The rule for future additions
-
-Add a feature only when evidence shows it improves the ability to **receive, understand, trust, or act on a relevant local health update**. Record the user problem and the measure expected to improve before implementing it.
-
-WHO describes risk communication as enabling informed protective decisions and stresses understandable, trusted channels. This supports the focus on communication and action; it does not establish demand for MEDGUARD or validate its forecasts. Sources: [WHO risk communication overview](https://www.who.int/news-room/questions-and-answers/item/emergencies-risk-communication), [WHO emergency risk communication guideline](https://www.who.int/publications/b/31390).
+Add a feature only when evidence shows that it improves the ability to receive, understand, act on, or coordinate a response to a reviewed health warning or urgent symptom scenario. Record the user problem, accountable response owner, and expected measure before implementation.

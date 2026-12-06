@@ -1,7 +1,7 @@
 /**
- * Shared Africa's Talking SMS sender + config, reused by dispatch-sms-alerts and
- * dispatch-health-posts. If no AT_API_KEY is set the caller runs in SIMULATE mode
- * (log to sms_outbox, don't send) so the whole flow stays demoable.
+ * Shared Africa's Talking SMS sender + config. `simulate` means the provider is
+ * unavailable; safety-critical callers must fail closed rather than presenting a
+ * simulated message as delivered.
  */
 
 export interface AtConfig {

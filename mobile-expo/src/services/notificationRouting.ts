@@ -5,7 +5,8 @@
  * (`supabase/functions/notify-area`) and local notifications
  * (`services/notifications.ts`) both stamp every message with `data.type`, which
  * we map to a destination here:
- *   - community_trend / outbreak(_alert)  → Alerts
+ *   - reviewed_warning                    → Updates tab
+ *   - legacy community/outbreak payloads → Alerts
  *   - checkin_reminder / streak_milestone → My Health tab
  *
  * A module-level `navigationRef` is shared with RootNavigator so we can navigate
@@ -27,6 +28,8 @@ type NotificationData = { type?: string; [key: string]: unknown };
 function routeFor(data: NotificationData | undefined | null): (() => void) | null {
   const type = String(data?.type || '');
   switch (type) {
+    case 'reviewed_warning':
+      return () => (navigationRef.navigate as (name: string, params?: object) => void)('MainTabs', { screen: 'Updates' });
     case 'community_trend':
     case 'outbreak':
     case 'outbreak_alert':
@@ -34,8 +37,9 @@ function routeFor(data: NotificationData | undefined | null): (() => void) | nul
     case 'health_post':
       return () => (navigationRef.navigate as (name: string, params?: object) => void)('HealthPost', { postId: String(data?.postId || '') });
     case 'risk_change':
-      // The user's state risk tier rose → Alerts (state risk + official reports).
-      return () => navigationRef.navigate('Alerts' as never);
+      // Compatibility for already-delivered legacy notifications. New model
+      // output cannot notify; an old tap opens the clearly separated lab.
+      return () => navigationRef.navigate('ResearchLab' as never);
     case 'checkin_reminder':
     case 'streak_milestone':
       // My Health lives inside the MainTabs bottom-tab navigator.

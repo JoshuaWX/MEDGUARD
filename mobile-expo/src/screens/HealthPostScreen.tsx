@@ -20,7 +20,7 @@ const HealthPostScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<RootStackParamList, 'HealthPost'>>();
   const { colors, isDark } = useTheme();
-  const { post } = useHealthPost(route.params?.postId, route.params?.post);
+  const { post, loading, error, retry } = useHealthPost(route.params?.postId, route.params?.post);
 
   const gradientColors = isDark
     ? ([colors.gradientFrom, colors.gradientVia, colors.gradientTo] as unknown as [string, string, string])
@@ -30,7 +30,9 @@ const HealthPostScreen: React.FC = () => {
     return (
       <LinearGradient colors={gradientColors} start={Gradients.background.start} end={Gradients.background.end} style={styles.container}>
         <View style={[styles.page, { paddingTop: insets.top + 60, paddingHorizontal: Spacing.lg }]}>
-          <Text style={{ color: colors.textSecondary, fontFamily: FontFamily.regular }}>This post is no longer available.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} hitSlop={10}><Icon name="chevron-left" size={22} color={colors.text} /></Pressable>
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary, fontFamily: FontFamily.regular }}>{loading ? 'Loading health news…' : error ? 'Could not load this update.' : 'This post is no longer available.'}</Text>
+          {error ? <Pressable accessibilityRole="button" onPress={retry} style={{ paddingVertical: Spacing.base }}><Text style={{ color: colors.primary }}>Try again</Text></Pressable> : null}
         </View>
       </LinearGradient>
     );
@@ -53,7 +55,7 @@ const HealthPostScreen: React.FC = () => {
           removeClippedSubviews={Platform.OS === 'android'}
         >
           <View style={styles.headerRow}>
-            <Pressable onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} hitSlop={10}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} hitSlop={10}>
               <Icon name="chevron-left" size={22} color={colors.text} />
             </Pressable>
           </View>
@@ -66,6 +68,7 @@ const HealthPostScreen: React.FC = () => {
             <Text style={[styles.metaLabel, { color: meta.color }]}>{meta.label.toUpperCase()}</Text>
             <Text style={[styles.metaMuted, { color: colors.textMuted }]}>· {post.source} · {relativeDate(post.publishedAt)}</Text>
           </View>
+          {!post.publishedAt && post.ingestedAt ? <Text style={[styles.metaMuted, { color: colors.textMuted }]}>Added to MedGuard {relativeDate(post.ingestedAt)}</Text> : null}
 
           <Text style={[styles.title, { color: colors.text }]}>{post.title}</Text>
 
@@ -108,7 +111,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, width: '100%', maxWidth: 448, alignSelf: 'center' },
   scroll: { paddingHorizontal: Spacing.lg },
   headerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40, marginBottom: Spacing.md },
-  backBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  backBtn: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md },
   iconChip: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   metaLabel: { fontFamily: FontFamily.semibold, fontSize: 11, letterSpacing: 0.4 },

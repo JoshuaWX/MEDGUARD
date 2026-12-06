@@ -22,26 +22,36 @@ test('all health-intelligence consumers share one provider', () => {
   assert.doesNotMatch(alertsHook, /invokeEdgeFunction<.*>\('intel'/s);
 });
 
-test('My Health owns the unified personal and area Health Signals card', () => {
+test('My Health keeps personal wellness separate from area warnings and urgency', () => {
   const myHealth = read('src/screens/MyHealthScreen.tsx');
+  const signals = read('src/components/HealthSignalsCard.tsx');
+  const research = read('src/screens/ResearchLabScreen.tsx');
   const home = read('src/screens/HomeScreen.tsx');
   const alerts = read('src/screens/AlertsScreen.tsx');
-  assert.match(myHealth, /<HealthSignalsCard/);
+  assert.doesNotMatch(myHealth, /<HealthSignalsCard|useIntel\(/);
+  assert.match(myHealth, /They never affect public warnings or care urgency/);
+  assert.match(signals, /PERSONAL WELLNESS · NOT URGENCY/);
+  assert.doesNotMatch(signals, /activeTab === 'area'/);
+  assert.match(research, /Experimental personal model/);
   assert.doesNotMatch(home, /<BrainCard/);
   assert.doesNotMatch(alerts, /<BrainCard/);
 });
 
-test('Alerts badge counts verified reports only', () => {
+test('notification controls cannot expose Research Lab output as alerts', () => {
   const alerts = read('src/screens/AlertsScreen.tsx');
-  assert.match(alerts, /activeAlertCount\s*=\s*communityAlerts\.length/);
-  assert.doesNotMatch(alerts, /communityAlerts\.length\s*\+\s*visibleRiskAdvisories\.length/);
+  assert.match(alerts, /Only published, in-scope reviewed warnings may create outbreak notifications/);
+  assert.match(alerts, /Research Lab output cannot notify you/);
+  assert.doesNotMatch(alerts, /useRiskMap|riskAssessment|riskAdvisories/);
 });
 
-test('Home area outlook is response-driven and has no fixed risk-map card', () => {
+test('Home routes through the reviewed pathway and keeps models secondary', () => {
   const home = read('src/screens/HomeScreen.tsx');
-  assert.match(home, /CURRENT AREA OUTLOOK/);
+  assert.match(home, /useCholeraPathway/);
+  assert.match(home, /No current reviewed warning found/);
+  assert.match(home, /It does not mean disease is absent/);
   assert.doesNotMatch(home, /<DiseaseOutlookCard/);
   assert.doesNotMatch(home, /useRiskMap\(/);
+  assert.doesNotMatch(home, /useIntel\(/);
 });
 
 test('Health Connect asks for Steps before opening settings', () => {
@@ -56,15 +66,85 @@ test('Health Connect asks for Steps before opening settings', () => {
   assert.match(plugin, /VIEW_PERMISSION_USAGE/);
 });
 
-test('disease-specific area outlooks use verified reports and active forecasts only', () => {
-  const home = read('src/screens/HomeScreen.tsx');
-  const intel = readFileSync(join(process.cwd(), 'supabase/functions/intel/index.ts'), 'utf8');
+test('reviewed warnings, response points, and urgency share one bounded pathway interface', () => {
+  const service = read('src/services/choleraPathway.ts');
+  const updates = read('src/screens/UpdatesScreen.tsx');
+  const care = read('src/screens/CareScreen.tsx');
+  const publicPathway = readFileSync(join(process.cwd(), 'supabase/functions/public-cholera-pathway/index.ts'), 'utf8');
+  assert.match(service, /public-cholera-pathway/);
+  assert.match(updates, /publisher_published_at/);
+  assert.match(updates, /scope_description/);
+  assert.match(care, /runCholeraUrgencyCheck/);
+  assert.match(care, /createCareHandoff/);
+  assert.match(publicPathway, /resolveGeographicRelevance/);
+  assert.doesNotMatch(publicPathway, /risk_forecast|weather|wellness|health_checkins/);
+});
 
-  assert.match(home, /intel\?\.areaOutlook/);
-  assert.doesNotMatch(home, /riskAssessment\?\.diseases/);
-  assert.match(intel, /areaOutlook/);
-  assert.match(intel, /loadVerifiedReports/);
-  assert.match(intel, /loadRiskForecast/);
+test('partner operations can prepare scoped warnings and capability-specific response points', () => {
+  const partnerPathway = readFileSync(join(process.cwd(), 'supabase/functions/partner-pathway/index.ts'), 'utf8');
+  const policy = readFileSync(join(process.cwd(), 'supabase/functions/_shared/partner-pathway-policy.ts'), 'utf8');
+  const migration = readFileSync(join(process.cwd(), 'supabase/migrations/20260909104229_cholera_action_pathway.sql'), 'utf8');
+  assert.match(partnerPathway, /createWarningDraft/);
+  assert.match(partnerPathway, /createResponsePoint/);
+  assert.match(partnerPathway, /capabilityWindowForPoint/);
+  assert.match(policy, /create_warning_draft/);
+  assert.match(policy, /create_response_point/);
+  assert.match(migration, /assigned_organization_id/);
+  assert.match(migration, /source_kind = 'partner_report' and assigned_organization_id is not null/);
+});
+
+test('the primary navigation is Home, Updates, Care, and My Health', () => {
+  const tabs = read('src/navigation/TabNavigator.tsx');
+  const root = read('src/navigation/RootNavigator.tsx');
+  for (const name of ['Home', 'Updates', 'Care', 'MyHealth']) assert.match(tabs, new RegExp(`name="${name}"`));
+  assert.doesNotMatch(tabs, /name="Map"|name="Profile"/);
+  assert.match(root, /isGuest \? 'MainTabs'/);
+});
+
+test('community observations stay private and never publish themselves', () => {
+  const report = read('src/screens/CommunityReportScreen.tsx');
+  const publicPathway = readFileSync(join(process.cwd(), 'supabase/functions/public-cholera-pathway/index.ts'), 'utf8');
+  assert.match(report, /unverified and private/);
+  assert.match(publicPathway, /review_status: 'received'/);
+  assert.doesNotMatch(publicPathway, /submitCommunityReport[\s\S]*pathway_reviewed_warnings/);
+});
+
+test('personal check-ins do not feed community detection without consent', () => {
+  const checkin = read('src/hooks/useHealthCheckin.ts');
+  const myHealth = read('src/screens/MyHealthScreen.tsx');
+  assert.match(checkin, /submitCheckin\(authUser\.id, answers, null, otherSymptoms\)/);
+  assert.doesNotMatch(checkin, /get_community_trends/);
+  assert.doesNotMatch(myHealth, /<CommunityTrendCard/);
+});
+
+test('feature-phone channels fail closed and cannot publish model output', () => {
+  const ussd = readFileSync(join(process.cwd(), 'supabase/functions/ussd/index.ts'), 'utf8');
+  const sms = readFileSync(join(process.cwd(), 'supabase/functions/dispatch-sms-alerts/index.ts'), 'utf8');
+  const healthPosts = readFileSync(join(process.cwd(), 'supabase/functions/dispatch-health-posts/index.ts'), 'utf8');
+  assert.match(ussd, /USSD_PILOT_LIVE/);
+  assert.match(ussd, /pathway_reviewed_warnings/);
+  assert.doesNotMatch(ussd, /risk_forecast/);
+  assert.doesNotMatch(ussd, /authorities (?:have been )?alerted/i);
+  assert.match(sms, /SMS_PILOT_LIVE/);
+  assert.match(sms, /pathway_reviewed_warnings/);
+  assert.match(sms, /provider_not_configured/);
+  assert.doesNotMatch(sms, /\.from\('risk_forecast'\)/);
+  assert.doesNotMatch(sms, /status: 'simulated'/);
+  assert.match(healthPosts, /SMS_PILOT_LIVE/);
+  assert.match(healthPosts, /SMS provider is not configured/);
+  assert.doesNotMatch(healthPosts, /status: 'simulated'/);
+});
+
+test('Research Lab output cannot trigger public push notifications', () => {
+  const riskDispatch = readFileSync(join(process.cwd(), 'supabase/functions/dispatch-risk-changes/index.ts'), 'utf8');
+  const areaDispatch = readFileSync(join(process.cwd(), 'supabase/functions/notify-area/index.ts'), 'utf8');
+  const migration = readFileSync(join(process.cwd(), 'supabase/migrations/20260909104229_cholera_action_pathway.sql'), 'utf8');
+  assert.match(riskDispatch, /research_lab_output_cannot_notify/);
+  assert.doesNotMatch(riskDispatch, /\.from\('risk_forecast'\)/);
+  assert.match(areaDispatch, /pathway_reviewed_warnings/);
+  assert.match(areaDispatch, /\.eq\('is_training', false\)/);
+  assert.doesNotMatch(areaDispatch, /\.from\('verified_reports'\)/);
+  assert.match(migration, /cron\.unschedule/);
 });
 
 test('chat never silently writes symptoms or rotates free models', () => {

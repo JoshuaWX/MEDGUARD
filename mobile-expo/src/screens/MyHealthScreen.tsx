@@ -1,12 +1,12 @@
 /**
  * MyHealthScreen
- * Health tracking with symptom logging, daily check-ins, and community trends
+ * Owner-scoped health tracking, daily check-ins, steps, cycle, and records.
  * 
  * PUBLIC HEALTH REASONING:
  * - Self-assessment for early awareness, NOT diagnosis
  * - Rule-based risk levels (low/moderate/elevated)
  * - Streak gamification for habit-building, not pressure
- * - Anonymous community trends for awareness
+ * - Personal entries never become community detection without explicit consent
  * - Clear disclaimers throughout
  * 
  * FEATURE CONSTRAINTS:
@@ -67,10 +67,8 @@ import {
   CheckinQuestion,
   RiskLevelCard,
   StreakBadge,
-  CommunityTrendCard,
   ErrorBanner,
   ScreenLoader,
-  HealthSignalsCard,
   PermissionExplainerModal,
   useFeedback,
 } from '../components';
@@ -85,7 +83,6 @@ import { useAuth } from '../hooks/useAuth';
 import { usePersonalHealthData } from '../hooks/PersonalHealthDataContext';
 import { useSteps } from '../hooks/useSteps';
 import { useLocationContext } from '../hooks/LocationContext';
-import { useIntel } from '../hooks/useIntel';
 import {
   computeBmi,
   bmiCategory,
@@ -150,7 +147,7 @@ const MyHealthScreen: React.FC = () => {
     return (
       <FeatureBlockedScreen
         title={t('my_health')}
-        description="Sign in to access personal health tracking, symptom logging, and AI-powered wellness insights."
+        description="Sign in to access your private check-ins, activity, body metrics, cycle tools, and records."
         icon="health"
         buttonText="Go Back"
         showHomeButton={true}
@@ -163,7 +160,7 @@ const MyHealthScreen: React.FC = () => {
     return (
       <FeatureBlockedScreen
         title={t('my_health')}
-        description="Personal health tracking and symptom logging is coming soon. Monitor your wellness score and log symptoms for AI-powered insights."
+        description="Personal health tracking is coming soon. Your private wellness tools remain separate from public warnings and care urgency."
         icon="health"
         buttonText="Go Back"
         showHomeButton={true}
@@ -187,7 +184,6 @@ const MyHealthScreenContent: React.FC = () => {
   const { t } = useI18n();
   const { isDark, colors } = useTheme();
   const { toast } = useFeedback();
-  const { intel, loading: intelLoading, error: intelError, refresh: refreshIntel } = useIntel();
   const {
     location,
     geocoded,
@@ -207,8 +203,6 @@ const MyHealthScreenContent: React.FC = () => {
     scoreTrend,
     personalDataLastUpdated,
     usingCachedPersonalData,
-    communityTrends,
-    trendMessage,
     submitDailyCheckin,
     calculateRisk,
     getRiskDisplay,
@@ -228,7 +222,8 @@ const MyHealthScreenContent: React.FC = () => {
   const [stepsPermissionBusy, setStepsPermissionBusy] = useState(false);
   const facilitiesRequestIdRef = useRef(0);
 
-  // Steps (Health Connect all-day, or live pedometer) + body metrics feed the score.
+  // Steps (Health Connect all-day, or live pedometer) and body metrics remain
+  // owner-scoped wellness inputs. They never affect public warnings or care urgency.
   const {
     steps,
     weeklySteps,
@@ -343,7 +338,7 @@ const MyHealthScreenContent: React.FC = () => {
   }, [loadHealthFacilities, location, refreshLocation]);
 
   const handleOpenMap = useCallback(() => {
-    navigation.navigate('Map');
+    navigation.navigate('GeneralMap');
   }, [navigation]);
 
   // Pulse ring animation for health score
@@ -409,13 +404,12 @@ const MyHealthScreenContent: React.FC = () => {
     setRefreshing(true);
     await Promise.all([
       refresh(),
-      refreshIntel(),
       location
         ? loadHealthFacilities(location.latitude, location.longitude, true)
         : Promise.resolve(),
     ]);
     setRefreshing(false);
-  }, [refresh, refreshIntel, location, loadHealthFacilities]);
+  }, [refresh, location, loadHealthFacilities]);
 
   const handleConnectSteps = useCallback(async () => {
     if (stepAccessState === 'health_connect_denied'
@@ -539,20 +533,6 @@ const MyHealthScreenContent: React.FC = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         >
-          <Animated.View entering={FadeInUp.delay(130).duration(450)} style={styles.brainSection}>
-            <HealthSignalsCard
-              personal={intel?.personalBrain}
-              area={intel?.brain}
-              areaName={intel?.location?.state || alertArea?.state}
-              generatedAt={intel?.generatedAt}
-              loading={intelLoading}
-              error={Boolean(intelError)}
-              onRetry={() => void refreshIntel()}
-              onOpenPersonal={() => navigation.navigate('BrainReport', { scope: 'personal' })}
-              onOpenArea={() => navigation.navigate('BrainReport', { scope: 'area' })}
-            />
-          </Animated.View>
-
           {/* ============================================================== */}
           {/* DAILY CHECK-IN SECTION (NEW) */}
           {/* ============================================================== */}
@@ -694,9 +674,8 @@ const MyHealthScreenContent: React.FC = () => {
             </GlassCard>
           </Animated.View>
 
-          {/* ============================================================== */}
-          {/* STREAK + COMMUNITY TRENDS */}
-          {/* ============================================================== */}
+          {/* Personal streak. Community aggregation is intentionally absent:
+              a private check-in is not consent for outbreak detection. */}
 
           {/* Full streak card (shown after at least one check-in) */}
           {streak && streak.currentStreak > 0 && (
@@ -708,16 +687,6 @@ const MyHealthScreenContent: React.FC = () => {
               <View style={{ height: Spacing.base }} />
             </Animated.View>
           )}
-
-          {/* Community trends (always render — component handles empty state) */}
-          <Animated.View entering={FadeInUp.delay(200).duration(450)}>
-            <CommunityTrendCard
-              trend={communityTrends.length > 0 ? communityTrends[0] : null}
-              prevTrend={communityTrends.length > 1 ? communityTrends[1] : null}
-              message={trendMessage}
-              state={profile?.state || 'your area'}
-            />
-          </Animated.View>
 
           {/* Today's metrics: steps + BMI */}
           <Animated.View entering={FadeInUp.delay(230).duration(450)}>
@@ -823,7 +792,7 @@ const MyHealthScreenContent: React.FC = () => {
           {/* Nearby Clinics */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('nearby_clinics')}</Text>
+              <View style={{ flex: 1 }}><Text style={[styles.sectionTitle, { color: colors.text }]}>{t('nearby_clinics')}</Text><Text style={[styles.facilityStateText, { color: colors.textSecondary }]}>General map listings are not verified for cholera services. Use Care for partner-confirmed response points.</Text></View>
               <Pressable style={styles.seeAllBtn} onPress={handleOpenMap}>
                 <Text style={[styles.seeAllText, { color: colors.primary }]}>{t('see_all')}</Text>
                 <ArrowRightIcon size={16} color={colors.primary} />
@@ -860,7 +829,7 @@ const MyHealthScreenContent: React.FC = () => {
                     name={facility.name}
                     address={facility.address || `${facility.kind === 'pharmacy' ? 'Pharmacy' : 'Clinic'} near ${geocoded?.city || geocoded?.state || 'your area'}`}
                     distance={formatDistance(facility.distanceMeters)}
-                    status={facility.kind === 'pharmacy' ? 'Pharmacy' : 'Clinic'}
+                    status="Unverified map listing"
                     colors={colors}
                   />
                 </Animated.View>
@@ -975,7 +944,7 @@ interface ClinicCardProps {
   name: string;
   address: string;
   distance: string;
-  status: 'Clinic' | 'Pharmacy';
+  status: 'Clinic' | 'Pharmacy' | 'Unverified map listing';
   colors: {
     text: string;
     textSecondary: string;

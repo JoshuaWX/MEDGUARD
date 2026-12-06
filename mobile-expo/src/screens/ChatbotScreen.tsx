@@ -218,7 +218,7 @@ const ChatbotScreen: React.FC = () => {
   const suggestions = useMemo(
     () => [
       "I've been having headaches for the past few days",
-      'What are the symptoms of malaria?',
+      'What are common causes of watery diarrhoea?',
       'How can I prevent cholera?',
       'When should I seek emergency care?',
     ],
@@ -894,8 +894,7 @@ const ChatbotScreen: React.FC = () => {
                     How can I help you today?
                   </Text>
                   <Text style={[styles.welcomeSubtitle, { color: theme.textSecondary }]}>
-                    I'm MedGuard, your AI health assistant. Ask me about symptoms, medications,
-                    conditions, or general health advice.
+                    Ask for plain-language health education or help understanding a source. For urgency, use the reviewed Care check.
                   </Text>
 
                   <View style={styles.suggestionChips}>
@@ -1007,7 +1006,7 @@ const ChatbotScreen: React.FC = () => {
             <Text style={[styles.inputFooter, { color: theme.textMuted }]}>
               {isGuest 
                 ? `Guest mode · ${guestRemaining} messages remaining`
-                : 'AI answers are informational only. Consult a doctor for medical advice.'
+                : 'Education only. AI cannot diagnose or override the reviewed Care check.'
               }
             </Text>
           </View>

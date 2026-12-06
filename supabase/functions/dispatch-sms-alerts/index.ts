@@ -1,17 +1,10 @@
 /**
- * dispatch-sms-alerts — pushes SMS outbreak alerts to USSD subscribers.
+ * dispatch-sms-alerts — delivers approved reviewed warnings during an authorised
+ * SMS pilot. Models, weather and unverified reports cannot enter this function.
  *
- * Triggers (per state):
- *   • an OFFICIAL verified_reports entry (NCDC/WHO) — attributed, highest priority
- *   • a risk_forecast projection at 'elevated' or 'high' — framed as a projection
- *
- * For each affected state it messages active ussd_subscribers there (24h cooldown)
- * via Africa's Talking. If AT credentials are absent it runs in SIMULATE mode:
- * every message is still written to sms_outbox (status 'simulated') so the flow is
- * fully demoable — and the outbox doubles as the audit trail.
- *
- * Meant to run on a schedule (pg_cron) with the service role; guard with
- * NOTIFY_CRON_SECRET so only the scheduler can trigger a real send.
+ * Nothing is queued or marked delivered unless SMS_PILOT_LIVE=true and a real
+ * Africa's Talking configuration is available. Training exercises use a separate
+ * runner so this production path never represents a simulation as delivery.
  */
 
 import { serve } from 'std/http/server';
@@ -32,19 +25,19 @@ function json(body: unknown, status = 200) {
 
 interface Alert {
   state: string;
-  reason: 'verified_report' | 'forecast';
+  reason: 'reviewed_warning';
   refId: string;
   body: string;
 }
 
-/** Build the per-state alert message (attributed, projection-framed, with opt-out). */
-function officialMsg(state: string, summary: string): string {
-  return `MedGuard OFFICIAL alert (NCDC/WHO), ${state}: ${summary.slice(0, 110)} ` +
-    `Take precautions. Reply STOP to opt out.`;
-}
-function forecastMsg(state: string, parts: string[]): string {
-  return `MedGuard alert: ${state} — ${parts.join(', ')} (risk projection, not a confirmed outbreak). ` +
-    `Stay alert & seek care if unwell. Reply STOP to opt out.`;
+function warningMessage(warning: Record<string, unknown>): string {
+  const state = String(warning.state || '').trim();
+  const publisher = String(warning.publisher || '').trim();
+  const title = String(warning.title || '').trim();
+  const scope = String(warning.scope_description || '').trim();
+  const detail = [title, scope].filter(Boolean).join('. ');
+  return `MedGuard reviewed warning for ${state}. Source: ${publisher}. ${detail.slice(0, 230)} ` +
+    `Check the MedGuard action guide. Reply STOP to opt out.`;
 }
 
 serve(async (req: Request) => {
@@ -53,50 +46,49 @@ serve(async (req: Request) => {
   const auth = requireCronSecret(req);
   if (!auth.ok) return json({ error: auth.error }, auth.status);
 
+  if (Deno.env.get('SMS_PILOT_LIVE') !== 'true') {
+    console.log(JSON.stringify({ event: 'dispatch_sms_skipped', reason: 'pilot_not_live' }));
+    return json({ sent: 0, reason: 'pilot_not_live' });
+  }
+
   const admin = tryCreateAdminClient();
   if (!admin) return json({ error: 'service role not configured' }, 500);
 
   const at = readAtConfig();
-  const simulate = at.simulate; // no creds → log-only
+  if (at.simulate) {
+    console.error(JSON.stringify({ event: 'dispatch_sms_failed', reason: 'provider_not_configured' }));
+    return json({ error: 'SMS provider is not configured for the live pilot.' }, 503);
+  }
 
   const nowIso = new Date().toISOString();
   const cooldownCutoff = new Date(Date.now() - COOLDOWN_HOURS * 3600 * 1000).toISOString();
 
-  // 1. Build the set of state-level alerts (official first, then projections).
+  // Build one newest active warning per state. Published training rows are excluded.
   const alertsByState = new Map<string, Alert>();
 
-  const { data: official } = await admin
-    .from('verified_reports')
-    .select('id, state, summary')
-    .eq('verification_status', 'verified')
-    .or(`expires_at.is.null,expires_at.gte.${nowIso}`);
-  for (const r of (official ?? []) as Array<Record<string, string>>) {
-    const state = String(r.state || '').trim();
-    if (!state) continue;
-    alertsByState.set(state.toLowerCase(), {
-      state, reason: 'verified_report', refId: String(r.id),
-      body: officialMsg(state, String(r.summary || 'Official health report issued for your area.')),
-    });
+  const { data: reviewed, error: warningError } = await admin
+    .from('pathway_reviewed_warnings')
+    .select('id, state, title, publisher, scope_description, reviewed_at, valid_from, valid_until')
+    .eq('status', 'published')
+    .eq('is_training', false)
+    .lte('valid_from', nowIso)
+    .gte('valid_until', nowIso)
+    .order('reviewed_at', { ascending: false });
+  if (warningError) {
+    console.error(JSON.stringify({ event: 'dispatch_sms_failed', reason: 'warning_query_failed' }));
+    return json({ error: 'Unable to load reviewed warnings.' }, 500);
   }
 
-  const { data: forecasts } = await admin
-    .from('risk_forecast')
-    .select('id, state, disease, projected_risk_level')
-    .in('projected_risk_level', ['elevated', 'high'])
-    .gt('valid_until', nowIso);
-  const byStateDiseases = new Map<string, { id: string; name: string; parts: string[] }>();
-  for (const f of (forecasts ?? []) as Array<Record<string, string>>) {
-    const name = String(f.state || '').trim();
-    if (!name) continue;
-    const key = name.toLowerCase();
-    if (alertsByState.has(key)) continue; // official already covers this state
-    const entry = byStateDiseases.get(key) ?? { id: String(f.id), name, parts: [] };
-    entry.parts.push(`${f.disease} ${f.projected_risk_level}`);
-    byStateDiseases.set(key, entry);
-  }
-  for (const [key, { id, name, parts }] of byStateDiseases) {
+  for (const r of (reviewed ?? []) as Array<Record<string, unknown>>) {
+    const state = String(r.state || '').trim();
+    if (!state) continue;
+    const key = state.toLowerCase();
+    if (alertsByState.has(key)) continue;
     alertsByState.set(key, {
-      state: name, reason: 'forecast', refId: id, body: forecastMsg(name, parts),
+      state,
+      reason: 'reviewed_warning',
+      refId: String(r.id),
+      body: warningMessage(r),
     });
   }
 
@@ -115,34 +107,48 @@ serve(async (req: Request) => {
       .ilike('state', alert.state)
       .limit(MAX_PER_RUN);
 
-    const recipients = (subs ?? []).filter((s: Record<string, unknown>) =>
+    const eligible = (subs ?? []).filter((s: Record<string, unknown>) =>
       !s.last_alerted_at || String(s.last_alerted_at) < cooldownCutoff);
+    if (eligible.length === 0) continue;
+
+    const eligibleNumbers = eligible.map((s: Record<string, unknown>) => String(s.msisdn));
+    const { data: prior, error: priorError } = await admin
+      .from('sms_outbox')
+      .select('msisdn')
+      .eq('reason', alert.reason)
+      .eq('ref_id', alert.refId)
+      .eq('status', 'sent')
+      .in('msisdn', eligibleNumbers);
+    if (priorError) {
+      console.error(JSON.stringify({ event: 'dispatch_sms_failed', reason: 'dedupe_query_failed' }));
+      return json({ error: 'Unable to verify SMS delivery history.' }, 500);
+    }
+    const alreadySent = new Set((prior ?? []).map((row: Record<string, unknown>) => String(row.msisdn)));
+    const recipients = eligible.filter((row: Record<string, unknown>) => !alreadySent.has(String(row.msisdn)));
     if (recipients.length === 0) continue;
 
     const numbers = recipients.map((s: Record<string, unknown>) => String(s.msisdn));
 
-    let status: 'sent' | 'simulated' | 'failed' = 'simulated';
+    let status: 'sent' | 'failed' = 'failed';
     let providerId: string | undefined;
     let error: string | undefined;
 
-    if (!simulate) {
-      const r = await sendViaAfricasTalking(at, numbers, alert.body);
-      status = r.ok ? 'sent' : 'failed';
-      providerId = r.id;
-      error = r.error;
-      if (r.ok) delivered += numbers.length;
-    }
+    const result = await sendViaAfricasTalking(at, numbers, alert.body);
+    status = result.ok ? 'sent' : 'failed';
+    providerId = result.id;
+    error = result.error;
+    if (result.ok) delivered += numbers.length;
 
     for (const s of recipients as Array<Record<string, unknown>>) {
       queued += 1;
       outboxRows.push({
         msisdn: String(s.msisdn), state: alert.state, body: alert.body,
         reason: alert.reason, ref_id: alert.refId, status,
-        provider: simulate ? null : 'africastalking',
+        provider: 'africastalking',
         provider_message_id: providerId ?? null, error: error ?? null,
         sent_at: status === 'sent' ? nowIso : null,
       });
-      alertedIds.push(String(s.id));
+      if (status === 'sent') alertedIds.push(String(s.id));
     }
   }
 
@@ -152,7 +158,7 @@ serve(async (req: Request) => {
   }
 
   console.log(JSON.stringify({
-    event: 'dispatch_sms_done', states: alertsByState.size, queued, delivered, simulate,
+    event: 'dispatch_sms_done', states: alertsByState.size, queued, delivered,
   }));
-  return json({ states: alertsByState.size, queued, delivered, mode: simulate ? 'simulated' : 'sent' });
+  return json({ states: alertsByState.size, queued, delivered, mode: 'live_pilot' });
 });

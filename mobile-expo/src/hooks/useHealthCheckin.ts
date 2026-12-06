@@ -1,12 +1,11 @@
 /**
  * My Health state built on the single personal-health dashboard request.
- * Community trends stay separate because they are anonymous, non-personal
- * public-health data rather than part of a person's encrypted dashboard.
+ * Personal check-ins stay owner-scoped. They are not loaded into community
+ * detection or area-warning context without a future explicit consent model.
  */
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { usePersonalHealthData } from './PersonalHealthDataContext';
-import { useLocationContext } from './LocationContext';
 import {
   CheckinAnswers,
   HealthCheckin,
@@ -14,10 +13,8 @@ import {
   CommunityTrend,
   RiskLevel,
   submitCheckin,
-  getCommunityTrends,
   calculateRiskLevel,
   getRiskLevelDisplay,
-  getTrendMessage,
   getStreakEmoji,
   getStreakMessage,
 } from '../services/healthCheckin';
@@ -67,44 +64,13 @@ export function useHealthCheckin(): UseHealthCheckinReturn {
   } = usePersonalHealthData();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [communityTrends, setCommunityTrends] = useState<CommunityTrend[]>([]);
-  const [communityError, setCommunityError] = useState<string | null>(null);
-  const communityRequestIdRef = useRef(0);
 
-  const { alertArea } = useLocationContext();
-  const userState = alertArea?.state ?? dashboard?.profile.state ?? null;
   const streak = dashboard?.streak ?? emptyStreak;
   const todayCheckin = dashboard?.todayCheckin ?? null;
 
-  useEffect(() => {
-    const requestId = ++communityRequestIdRef.current;
-    if (!userState) {
-      setCommunityTrends([]);
-      setCommunityError(null);
-      return;
-    }
-    void (async () => {
-      try {
-        const trends = await getCommunityTrends(userState, 4);
-        if (requestId === communityRequestIdRef.current) {
-          setCommunityTrends(trends);
-          setCommunityError(null);
-        }
-      } catch (cause) {
-        if (requestId === communityRequestIdRef.current) {
-          setCommunityTrends([]);
-          setCommunityError(toUserMessage(cause, 'checkin'));
-        }
-      }
-    })();
-  }, [userState]);
-
   const refresh = useCallback(async () => {
     await refreshDashboard();
-    if (!userState) return;
-    const trends = await getCommunityTrends(userState, 4);
-    setCommunityTrends(trends);
-  }, [refreshDashboard, userState]);
+  }, [refreshDashboard]);
 
   const submitDailyCheckin = useCallback(async (
     answers: CheckinAnswers,
@@ -120,7 +86,9 @@ export function useHealthCheckin(): UseHealthCheckinReturn {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await submitCheckin(authUser.id, answers, userState, otherSymptoms);
+      // State is deliberately omitted: a personal check-in is not consent to
+      // contribute to community detection or area-level symptom aggregation.
+      await submitCheckin(authUser.id, answers, null, otherSymptoms);
       // The insert is confirmed before this refresh. Only the confirmed RPC
       // response is saved back into the encrypted device cache.
       await refreshDashboard();
@@ -131,10 +99,9 @@ export function useHealthCheckin(): UseHealthCheckinReturn {
     } finally {
       setSubmitting(false);
     }
-  }, [authUser?.id, refreshDashboard, session?.access_token, session?.user.id, todayCheckin, userState]);
+  }, [authUser?.id, refreshDashboard, session?.access_token, session?.user.id, todayCheckin]);
 
-  const trendMessage = communityTrends.length > 0 ? getTrendMessage(communityTrends[0]) : null;
-  const error = submitError ?? communityError ?? (dashboardError ? toUserMessage(dashboardError, 'checkin') : null);
+  const error = submitError ?? (dashboardError ? toUserMessage(dashboardError, 'checkin') : null);
 
   return {
     loading,
@@ -145,8 +112,8 @@ export function useHealthCheckin(): UseHealthCheckinReturn {
     streak,
     streakEmoji: getStreakEmoji(streak.currentStreak),
     streakMessage: getStreakMessage(streak.currentStreak),
-    communityTrends,
-    trendMessage,
+    communityTrends: [],
+    trendMessage: null,
     recentCheckins: dashboard?.recentCheckins ?? [],
     profile: dashboard?.profile ?? null,
     scoreTrend: dashboard?.scoreTrend ?? [],

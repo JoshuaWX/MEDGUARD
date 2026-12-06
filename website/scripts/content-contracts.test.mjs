@@ -4,19 +4,24 @@ import test from 'node:test';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('homepage keeps the public-interest story and prototype boundaries', async () => {
-  const homepage = await read('../src/pages/index.astro');
+test('homepage explains the complete warning-to-care training pathway', async () => {
+  const homepage = `${await read('../src/pages/index.astro')}\n${await read('../src/components/ProductShowcase.astro')}`;
   const required = [
-    'Nigeria-first early-warning prototype',
-    'Earlier signals.',
-    'Wider reach.',
-    'Join the prototype',
+    'Starting with cholera in Kwara',
+    'From a health warning',
+    'to the right care.',
+    'MedGuard closes the gap between an infectious-disease warning and appropriate care.',
+    'Historical Android training prototype',
+    'See the training prototype',
     'Explore a pilot',
     'Share a suggestion',
     'Prototype · Awareness only · Not diagnosis',
-    'Working now',
-    'Pilot next',
-    'Test what matters.',
+    'Implemented locally',
+    'Required before live use',
+    '15 discovery interviews',
+    'Clinical and public-health review',
+    'The next milestone',
+    '80%',
     'SMS and USSD',
   ];
 
@@ -29,8 +34,10 @@ test('homepage does not make prohibited unqualified claims', async () => {
   const homepage = (await read('../src/pages/index.astro')).toLowerCase();
   const prohibited = [
     'predicts outbreaks',
+    'best solution',
     'real-time nationwide alerts',
     'life-saving',
+    'proven impact',
     'proven surveillance',
     'helps authorities respond before diseases spread',
   ];
@@ -82,9 +89,10 @@ test('evidence facts stay dated, sourced and separate from MedGuard impact', asy
 
 test('prototype proof uses only privacy-safe synthetic renders', async () => {
   const proof = await read('../src/components/PrototypeProof.astro');
-  assert.match(proof, /synthetic test-account renders/i);
+  assert.match(proof, /synthetic interface studies/i);
   assert.match(proof, /no real people, locations, health data, or device identifiers/i);
   for (const id of ['home', 'news', 'outlook', 'signals', 'care']) {
+    await access(new URL(`../public/prototype/${id}.svg`, import.meta.url));
     for (const extension of ['avif', 'webp', 'png']) {
       await access(new URL(`../public/prototype/${id}.${extension}`, import.meta.url));
     }
@@ -137,12 +145,12 @@ test('desktop visual enhancements preserve the CSS-only mobile path', async () =
   assert.doesNotMatch(atmosphere, /import\('three'\)/);
 });
 
-test('pilot brief is explicit about readiness and does not invent investment proof', async () => {
+test('pilot brief separates working code, validation, partners, and funding use', async () => {
   const pilot = (await read('../src/pages/pilot.astro')).toLowerCase();
-  for (const phrase of ['what exists, what needs validation, and what needs partners', 'medguard has no formal institutional partners yet', 'in the prototype', 'to validate', 'requires collaboration']) {
+  for (const phrase of ['what works locally, what needs validation, and what requires a partner', 'medguard has no formal institutional partners yet', 'in the prototype', 'to validate', 'requires collaboration', 'what funding unlocks', '15 discovery interviews', '100% danger-sign routing']) {
     assert.ok(pilot.includes(phrase), `Missing pilot-brief boundary: ${phrase}`);
   }
-  for (const phrase of ['proven impact', 'funded by', 'partnered with', 'lives saved']) {
+  for (const phrase of ['proven impact', 'funded by', 'partnered with', 'lives saved', 'predicts outbreaks', 'nationwide real-time alerts']) {
     assert.equal(pilot.includes(phrase), false, `Unsupported pilot claim found: ${phrase}`);
   }
 });

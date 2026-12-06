@@ -2,28 +2,28 @@
 const screens = [
   {
     id: 'home',
-    title: 'Area awareness',
-    caption: 'A single home view makes current conditions, attributed information and next steps easier to find.',
+    title: 'Choose the path',
+    caption: 'Home separates “What is happening in my area?” from “I feel unwell.”',
   },
   {
     id: 'news',
-    title: 'Health News',
-    caption: 'Official updates keep their publisher, publication date and original source close to the story.',
+    title: 'Reviewed update',
+    caption: 'Updates keep the publisher, date, evidence type, actual geographic scope, guide, and expiry together.',
   },
   {
     id: 'outlook',
-    title: 'Area outlook',
-    caption: 'A modelled outlook keeps its source, confidence and safety boundary visible.',
+    title: 'Historical training replay',
+    caption: 'The WHO-documented 2017 Kwara warning is visibly historical and names only the five affected LGAs.',
   },
   {
     id: 'signals',
-    title: 'Health Signals',
-    caption: 'Private check-ins stay in the signed-in experience and are not a medical assessment.',
+    title: 'Urgency check',
+    caption: 'Reviewed rules identify danger signs without diagnosing the cause or allowing AI to lower urgency.',
   },
   {
     id: 'care',
-    title: 'Nearby care',
-    caption: 'A shared care search helps people review nearby options without changing their alert area.',
+    title: 'Care and consent',
+    caption: 'Verified response points are separate from generic map listings; a referral shares only the approved minimum.',
   },
 ];
 ---
@@ -32,9 +32,9 @@ const screens = [
   <div class="prototype-proof__head" data-story-reveal>
     <div>
       <span class="eyebrow">Proof in the prototype</span>
-      <h3 id="prototype-proof-heading">See the product before you download it.</h3>
+      <h3 id="prototype-proof-heading">Follow the training journey before you download it.</h3>
     </div>
-    <p>These are synthetic test-account renders, built from MedGuard’s current product flows. They contain no real people, locations, health data, or device identifiers.</p>
+    <p>These synthetic interface studies contain no real people, locations, health data, or device identifiers. The installed training build is the source of truth for the current flow.</p>
   </div>
 
   <div class="prototype-proof__viewport" tabindex="0" aria-label="Synthetic MedGuard prototype renders. Use left and right arrow keys to browse." data-proof-viewport>
@@ -43,6 +43,7 @@ const screens = [
         <figure class="prototype-proof__screen" data-proof-screen data-active={index === 0 ? 'true' : 'false'}>
           <div class="prototype-proof__image">
             <picture>
+              <source srcset={`/prototype/${screen.id}.svg`} type="image/svg+xml" />
               <source srcset={`/prototype/${screen.id}.avif`} type="image/avif" />
               <source srcset={`/prototype/${screen.id}.webp`} type="image/webp" />
               <img src={`/prototype/${screen.id}.png`} width="800" height="1440" loading={index === 0 ? 'eager' : 'lazy'} decoding="async" alt={`Synthetic MedGuard ${screen.title} prototype screen`} />

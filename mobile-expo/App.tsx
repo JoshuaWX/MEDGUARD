@@ -15,6 +15,7 @@ import { LocationProvider } from './src/hooks/LocationContext';
 import { IntelProvider } from './src/hooks/useIntel';
 import { ThemeProvider } from './src/hooks/useTheme';
 import { PersonalHealthDataProvider } from './src/hooks/PersonalHealthDataContext';
+import { CholeraPathwayProvider } from './src/hooks/CholeraPathwayContext';
 import { UserProfileProvider } from './src/hooks/useUser';
 import { I18nProvider } from './src/i18n';
 import { configureNotifications } from './src/services/notifications';
@@ -70,11 +71,13 @@ function App() {
                 <UserProfileProvider>
                   <PersonalHealthDataProvider>
                     <LocationProvider>
-                      <IntelProvider>
-                        <VersionGate>
-                          <RootNavigator />
-                        </VersionGate>
-                      </IntelProvider>
+                      <CholeraPathwayProvider>
+                        <IntelProvider>
+                          <VersionGate>
+                            <RootNavigator />
+                          </VersionGate>
+                        </IntelProvider>
+                      </CholeraPathwayProvider>
                     </LocationProvider>
                   </PersonalHealthDataProvider>
                 </UserProfileProvider>

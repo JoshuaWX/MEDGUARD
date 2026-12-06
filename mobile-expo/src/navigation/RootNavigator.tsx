@@ -22,13 +22,18 @@ import BrainReportScreen from '../screens/BrainReportScreen';
 import CycleTrackerScreen from '../screens/CycleTrackerScreen';
 import HealthNewsScreen from '../screens/HealthNewsScreen';
 import HealthPostScreen from '../screens/HealthPostScreen';
+import AccountMenuScreen from '../screens/AccountMenuScreen';
+import ProfileScreen from '../screens/ProfileScreen';
+import ResearchLabScreen from '../screens/ResearchLabScreen';
+import MapScreen from '../screens/MapScreen';
+import CommunityReportScreen from '../screens/CommunityReportScreen';
 import { useAuth } from '../hooks/useAuth';
 import { ResetPasswordModal } from '../components';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function RootNavigator() {
-  const { user, initialized, loading, pendingRecovery, updatePassword, clearRecovery } = useAuth();
+  const { user, isGuest, initialized, loading, pendingRecovery, updatePassword, clearRecovery } = useAuth();
 
   // Route notification taps to the right screen once the user is signed in.
   useNotificationRouting(Boolean(user?.id));
@@ -49,7 +54,7 @@ function RootNavigator() {
     const isAuthed = Boolean(user?.id);
     const profileComplete = Boolean((user as any)?.user_metadata?.profile_complete === true);
     const unauthTarget = hasShownWelcomeThisRunRef.current ? 'SignIn' : 'Welcome';
-    const target = isAuthed ? (profileComplete ? 'MainTabs' : 'SignUp2') : unauthTarget;
+    const target = isAuthed ? (profileComplete ? 'MainTabs' : 'SignUp2') : isGuest ? 'MainTabs' : unauthTarget;
 
     const current = navigationRef.getCurrentRoute()?.name;
     if (!current) return;
@@ -58,7 +63,7 @@ function RootNavigator() {
       return;
     }
 
-    const marker = `${user?.id || 'anon'}:${target}`;
+    const marker = `${user?.id || (isGuest ? 'guest' : 'anon')}:${target}`;
     if (lastRoutedRef.current === marker) return;
     lastRoutedRef.current = marker;
 
@@ -79,7 +84,7 @@ function RootNavigator() {
     } catch {
       // If navigation isn't ready yet, don't hard-fail.
     }
-  }, [initialized, loading, user, navigationRef]);
+  }, [initialized, isGuest, loading, user, navigationRef]);
 
   // Deep linking: maps medguard://signin → SignIn screen, medguard://auth/callback → SignIn
   const linking = React.useMemo(() => ({
@@ -137,6 +142,12 @@ function RootNavigator() {
         <Stack.Screen name="Alerts" component={AlertsScreen} />
         <Stack.Screen name="Chatbot" component={ChatbotScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="Account" component={AccountMenuScreen} />
+        <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Screen name="ResearchLab" component={ResearchLabScreen} />
+        <Stack.Screen name="ExperimentalMap" component={MapScreen} />
+        <Stack.Screen name="GeneralMap" component={MapScreen} />
+        <Stack.Screen name="CommunityReport" component={CommunityReportScreen} />
         <Stack.Screen name="BrainReport" component={BrainReportScreen} />
         <Stack.Screen name="CycleTracker" component={CycleTrackerScreen} />
         <Stack.Screen name="HealthNews" component={HealthNewsScreen} />

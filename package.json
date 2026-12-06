@@ -11,8 +11,12 @@
     "mobile:start": "npm --prefix mobile-expo start",
     "mobile:android": "npm --prefix mobile-expo run android",
     "mobile:typecheck": "cd mobile-expo && npx tsc --noEmit",
-    "mobile:test:contracts": "node --import tsx --test mobile-expo/scripts/runtime-contracts.test.ts",
-    "edge:test:notifications": "node --import tsx --test supabase/functions/_shared/__tests__/*.test.ts",
+    "mobile:test:contracts": "node --import tsx --test mobile-expo/scripts/runtime-contracts.test.ts mobile-expo/scripts/warning-display.test.ts",
+    "edge:test:notifications": "node --import tsx --test supabase/functions/_shared/__tests__/chat-safety.test.ts supabase/functions/_shared/__tests__/push.test.ts",
+    "edge:test:news": "node --import tsx --test supabase/functions/_shared/__tests__/health-news-source.test.ts",
+    "edge:check:news": "deno check --node-modules-dir=auto --config supabase/functions/deno.json supabase/functions/ingest-health-news/index.ts",
+    "edge:test:pathway": "deno test --config supabase/functions/deno.json supabase/functions/_shared/__tests__/cholera-pathway.test.ts supabase/functions/_shared/__tests__/partner-auth.test.ts supabase/functions/_shared/__tests__/partner-pathway-policy.test.ts supabase/functions/_shared/__tests__/pathway-source.test.ts",
+    "edge:check:pathway": "deno check --node-modules-dir=auto --config supabase/functions/deno.json supabase/functions/public-cholera-pathway/index.ts supabase/functions/partner-pathway/index.ts supabase/functions/ingest-pathway-source/index.ts supabase/functions/notify-area/index.ts supabase/functions/dispatch-sms-alerts/index.ts supabase/functions/dispatch-health-posts/index.ts supabase/functions/dispatch-risk-changes/index.ts supabase/functions/ussd/index.ts supabase/functions/chat/index.ts",
     "edge:test:waitlist": "deno test supabase/functions/join-waitlist/validation.test.ts",
     "edge:test:website-origin": "deno test --config supabase/functions/deno.json supabase/functions/_shared/website-origin.test.ts",
     "edge:check:waitlist": "deno check --node-modules-dir=auto --config supabase/functions/deno.json supabase/functions/join-waitlist/index.ts",
@@ -22,9 +26,11 @@
     "website:check": "npm --prefix website run check",
     "website:build": "npm --prefix website run build",
     "website:test:content": "npm --prefix website run test:content",
+    "partners:typecheck": "npm --prefix partner-console run typecheck",
+    "partners:build": "npm --prefix partner-console run build",
     "supabase:bundle:intel": "node scripts/build-intel-bundle.mjs",
     "supabase:test": "supabase test db",
-    "verify": "npm run mobile:typecheck && npm run mobile:test:contracts && npm run edge:test:notifications && npm run edge:test:waitlist && npm run edge:test:website-origin && npm run edge:check:waitlist && npm run edge:test:inquiry && npm run edge:check:inquiry && npm run edge:test:website-email && npm run website:test:content && npm run website:build"
+    "verify": "npm run mobile:typecheck && npm run mobile:test:contracts && npm run partners:typecheck && npm run partners:build && npm run edge:test:notifications && npm run edge:test:news && npm run edge:check:news && npm run edge:test:pathway && npm run edge:check:pathway && npm run edge:test:waitlist && npm run edge:test:website-origin && npm run edge:check:waitlist && npm run edge:test:inquiry && npm run edge:check:inquiry && npm run edge:test:website-email && npm run website:test:content && npm run website:build"
   },
   "devDependencies": {
     "@types/node": "^20.3.1",

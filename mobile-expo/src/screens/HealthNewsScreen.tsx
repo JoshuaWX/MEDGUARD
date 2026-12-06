@@ -29,7 +29,7 @@ const HealthNewsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
-  const { posts, loading, error, lastUpdatedAt, refresh } = useHealthFeed();
+  const { posts, loading, error, sourceStatuses, statusUnavailable, cachedAt, refresh } = useHealthFeed();
   const { alertArea } = useLocationContext();
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<FeedFilter>('for_you');
@@ -62,13 +62,14 @@ const HealthNewsScreen: React.FC = () => {
   const header = (
     <View>
       <View style={styles.headerRow}>
-        <Pressable onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} hitSlop={10}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} hitSlop={10}>
           <Icon name="chevron-left" size={22} color={colors.text} />
         </Pressable>
       </View>
       <Text style={[styles.title, { color: colors.text }]}>Health News</Text>
       <Text style={[styles.sub, { color: colors.textSecondary }]}>Official updates from NCDC/WHO, with local relevance when a source names your alert area.</Text>
-      <Text style={[styles.freshness, { color: colors.textMuted }]}>{lastUpdatedAt ? `Sources last checked ${relativeDate(lastUpdatedAt)}` : 'Checking official sources regularly'}</Text>
+      {statusUnavailable ? <Text style={[styles.freshness, { color: colors.textMuted }]}>Source check status unavailable</Text> : sourceStatuses.map((status) => <Text key={status.source} style={[styles.freshness, { color: colors.textMuted }]}>{status.source}: {status.failed ? 'last check failed' : status.lastSuccessAt ? `last successful check ${relativeDate(status.lastSuccessAt)}` : 'no successful check recorded'}{status.lastSuccessAt && Date.now() - Date.parse(status.lastSuccessAt) > 24 * 60 * 60 * 1000 ? ' · may be out of date' : ''}</Text>)}
+      {cachedAt ? <Text style={[styles.freshness, { color: colors.textMuted }]}>Showing saved news; source status may have changed.</Text> : null}
 
       <View style={styles.filterRow}>
         {FILTERS.map((f) => {
@@ -148,7 +149,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, width: '100%', maxWidth: 448, alignSelf: 'center' },
   scroll: { paddingHorizontal: Spacing.lg },
   headerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40, marginBottom: Spacing.sm },
-  backBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  backBtn: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   title: { fontFamily: FontFamily.displayBold, fontSize: FontSize['3xl'], letterSpacing: -0.4 },
   sub: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, marginTop: 2, marginBottom: Spacing.md },
   freshness: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, marginTop: -Spacing.sm, marginBottom: Spacing.md },

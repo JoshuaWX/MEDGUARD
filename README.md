@@ -1,10 +1,10 @@
 # MedGuard
 
-MedGuard is a Nigeria-first health-awareness prototype. It helps people see locally relevant health signals, read attributable official updates, keep lightweight personal check-ins, and find nearby care. It is an awareness tool—not a diagnosis, emergency service, or substitute for a clinician.
+MedGuard is a Nigeria-first outbreak-guidance and care-navigation prototype. It is being designed to connect reviewed local health warnings to understandable prevention, non-diagnostic urgency checks, and appropriate care. It supports existing public-health and clinical services; it is not a diagnosis, emergency service, surveillance authority, or substitute for a clinician.
 
 ## Product status
 
-The product path is the Expo mobile app, the static public website, and a Supabase backend. The project is still a prototype and uses conservative, clearly labelled risk estimates and official-source attribution.
+The product path is the Expo mobile app, an invite-only partner console, the static public website, and a Supabase backend. A historical 2017 Kwara training replay demonstrates the complete warning-to-care path. It is not a live outbreak declaration or pilot. See [the strategy](docs/strategy.md), [product focus](docs/product-focus.md), [product truth audit](docs/product-truth-audit.md), and [release readiness](docs/cholera-pathway-release-readiness.md).
 
 ## Repository map
 
@@ -12,6 +12,7 @@ The product path is the Expo mobile app, the static public website, and a Supaba
 | --- | --- |
 | `mobile-expo/` | Expo/React Native Android and iOS application |
 | `website/` | Astro/TypeScript public product website and prototype waitlist |
+| `partner-console/` | Invite-only React/Vite console for accountable partner workflows |
 | `supabase/migrations/` | Canonical, timestamped production migration ledger |
 | `supabase/functions/` | Authenticated Edge Functions, notification jobs, intel and news ingestion |
 | `ml/` | Weekly state-level risk forecast pipelines |
@@ -22,14 +23,24 @@ The product path is the Expo mobile app, the static public website, and a Supaba
 ## Architecture
 
 ```text
-Expo app ───── Authenticated Supabase client ── Supabase Auth/Postgres/Storage
-   │                                           └─ pg_cron → protected Edge Functions
-   └─ notification/deep-link routes                 └─ official feeds + forecast jobs
+Expo app ───── Public + authenticated pathway APIs ── Supabase Auth/Postgres/Storage
+   │                                                ├─ reviewed warnings + guides
+   │                                                ├─ verified response points
+   └─ reviewed-warning notifications                └─ consented handoffs + audit events
+
+Partner console ─ organization membership + MFA ─ review and response commands
 
 Astro website ─ POST /join-waitlist Edge Function ─ server-only RLS table
 ```
 
-Personal records are protected by grants and row-level security. The app receives personal data only for the signed-in user; area signals and official news are separately scoped and labelled.
+Personal records are protected by grants and row-level security. The app receives personal data only for the signed-in user; reviewed public information is separately scoped and labelled. Experimental model output must not be treated as a reviewed health warning.
+
+The focused community journey is:
+
+```text
+reviewed warning → exact area relevance → action guide → deterministic urgency
+→ verified response point → explicit consent → minimal handoff → acknowledgement
+```
 
 ## Local setup
 
@@ -46,6 +57,13 @@ To run the public website:
 ```bash
 npm ci --prefix website
 npm --prefix website run dev
+```
+
+To run the partner console:
+
+```bash
+npm ci --prefix partner-console
+npm --prefix partner-console run dev
 ```
 
 Create `mobile-expo/.env` from `.env.example` with Expo-safe public values only:
@@ -68,6 +86,8 @@ supabase test db
 
 `npm run verify` runs the mobile TypeScript check, runtime contracts, Edge tests, and the website production build. Use a native Expo build—not Expo Go—for Health Connect, background location, and remote push validation.
 
+The local database suite requires Docker Desktop with its Linux engine running. A missing Docker engine is a blocked check, never a passing result.
+
 ## Supabase workflow
 
 The canonical workflow is:
@@ -83,7 +103,7 @@ Review the migration and linked project state before production deployment. Do n
 
 ## Safety and privacy
 
-- Risk language is a projection or estimate and never confirms an outbreak.
+- Weather and experimental model outputs do not confirm an outbreak and are not a substitute for reviewed public-health information.
 - Official news keeps its source URL, publisher, and publication time.
 - Location sharing, notifications, background location, and step access are opt-in and user-scoped.
 - Personal-health tables use RLS; free-text symptoms and notes are not included in dashboard caches.
@@ -92,4 +112,4 @@ Read [SECURITY.md](SECURITY.md) before contributing. MedGuard is proprietary; se
 
 ## Roadmap
 
-Next work focuses on measured native-device validation, production observability, source freshness, and a careful transition from prototype to a supported service.
+The local training pathway is implemented. The [operating procedures](docs/operations/cholera-pathway-operating-procedures.md), [historical exercise](docs/operations/historical-kwara-training-exercise.md), and [live-pilot gates](docs/operations/live-pilot-gates.md) make the remaining human approvals explicit. Next work is human and operational: 15 discovery interviews, independent guide/rule review, one accountable response partner, verified live destinations, privacy and safeguarding review, a rehearsed historical exercise, and only then a bounded community pilot.

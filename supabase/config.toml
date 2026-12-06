@@ -8,6 +8,12 @@ additional_redirect_urls = [
   "medguard://google-auth",
 ]
 
+# Partner-console operators must reach AAL2 before organization records are
+# readable. Local Auth disables these endpoints unless both flags are explicit.
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [functions.chat]
 verify_jwt = true
 
@@ -28,6 +34,21 @@ verify_jwt = false
 [functions.nearby-facilities]
 # Guest users can search for nearby care. The function has bounded inputs and
 # rate limiting, and uses an optional JWT only to improve rate-limit identity.
+verify_jwt = false
+
+# Public reviewed-warning, urgency-check and care-discovery interface. Guest
+# requests are rate-limited and cannot create a care handoff.
+[functions.public-cholera-pathway]
+verify_jwt = false
+
+# Invite-only partner commands. The function verifies the user, active
+# organization membership, role and aal2 session before every operation.
+[functions.partner-pathway]
+verify_jwt = true
+
+# Normalized source checks arrive from a trusted scheduler/adapter and are
+# authenticated with PATHWAY_INGEST_SECRET. Candidates still require review.
+[functions.ingest-pathway-source]
 verify_jwt = false
 
 [functions.app-version]

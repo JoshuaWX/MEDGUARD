@@ -7,8 +7,9 @@
  *   B) A WEEKLY prevention-tips DIGEST → one SMS to opted-in subscribers whose
  *      last_tip_digest_at is older than 7 days.
  *
- * Attributed relays only (never self-declared); opt-in with STOP opt-out. If no
- * Africa's Talking key is set it runs in SIMULATE mode (log to sms_outbox).
+ * Attributed relays only (never self-declared); opt-in with STOP opt-out.
+ * Delivery is disabled unless a reviewed SMS pilot is explicitly live and the
+ * provider is configured. This function never records a simulation as delivery.
  * Meant to run on a schedule with the service role; guard with NOTIFY_CRON_SECRET.
  */
 
@@ -45,7 +46,12 @@ serve(async (req: Request) => {
   if (!admin) return json({ error: 'service role not configured' }, 500);
 
   const at = readAtConfig();
-  const simulate = at.simulate;
+  if (Deno.env.get('SMS_PILOT_LIVE') !== 'true') {
+    return json({ error: 'SMS pilot is not live' }, 503);
+  }
+  if (at.simulate) {
+    return json({ error: 'SMS provider is not configured' }, 503);
+  }
   const nowIso = new Date().toISOString();
   const outbox: Array<Record<string, unknown>> = [];
   let queued = 0, delivered = 0;
@@ -60,24 +66,23 @@ serve(async (req: Request) => {
 
   async function sendBatch(numbers: string[], message: string,
                            reason: 'health_post' | 'tip_digest', refId: string, state: string | null) {
-    if (numbers.length === 0) return;
-    let status: 'sent' | 'simulated' | 'failed' = 'simulated';
+    if (numbers.length === 0) return false;
+    let status: 'sent' | 'failed' = 'failed';
     let providerId: string | undefined, error: string | undefined;
-    if (!simulate) {
-      const r = await sendViaAfricasTalking(at, numbers, message);
-      status = r.ok ? 'sent' : 'failed';
-      providerId = r.id; error = r.error;
-      if (r.ok) delivered += numbers.length;
-    }
+    const r = await sendViaAfricasTalking(at, numbers, message);
+    status = r.ok ? 'sent' : 'failed';
+    providerId = r.id; error = r.error;
+    if (r.ok) delivered += numbers.length;
     for (const msisdn of numbers) {
       queued += 1;
       outbox.push({
         msisdn, state, body: message, reason, ref_id: refId, status,
-        provider: simulate ? null : 'africastalking',
+        provider: 'africastalking',
         provider_message_id: providerId ?? null, error: error ?? null,
         sent_at: status === 'sent' ? nowIso : null,
       });
     }
+    return status === 'sent';
   }
 
   // ── A. Official / outbreak posts → full-text SMS (deduped per post+msisdn) ──
@@ -129,18 +134,20 @@ serve(async (req: Request) => {
       const digest = 'MedGuard health tips: ' +
         tips.map((t, i) => `${i + 1}) ${t.title}`).join('. ') +
         '. Dial the MedGuard code for more. Reply STOP to opt out.';
-      await sendBatch(dueForDigest.map((s) => s.msisdn), smsClamp(digest, 440),
+      const digestSent = await sendBatch(dueForDigest.map((s) => s.msisdn), smsClamp(digest, 440),
         'tip_digest', `digest:${nowIso.slice(0, 10)}`, null);
-      await admin.from('ussd_subscribers')
-        .update({ last_tip_digest_at: nowIso })
-        .in('id', dueForDigest.map((s) => s.id));
+      if (digestSent) {
+        await admin.from('ussd_subscribers')
+          .update({ last_tip_digest_at: nowIso })
+          .in('id', dueForDigest.map((s) => s.id));
+      }
     }
   }
 
   if (outbox.length > 0) await admin.from('sms_outbox').insert(outbox);
 
   console.log(JSON.stringify({
-    event: 'dispatch_health_posts_done', posts: posts.length, queued, delivered, simulate,
+    event: 'dispatch_health_posts_done', posts: posts.length, queued, delivered,
   }));
-  return json({ posts: posts.length, queued, delivered, mode: simulate ? 'simulated' : 'sent' });
+  return json({ posts: posts.length, queued, delivered, mode: 'live' });
 });

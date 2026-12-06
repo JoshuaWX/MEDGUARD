@@ -14,3 +14,8 @@ export { default as AlertsScreen } from './AlertsScreen';
 export { default as MapScreen } from './MapScreen';
 export { default as ChatbotScreen } from './ChatbotScreen';
 export { default as SettingsScreen } from './SettingsScreen';
+export { default as UpdatesScreen } from './UpdatesScreen';
+export { default as CareScreen } from './CareScreen';
+export { default as AccountMenuScreen } from './AccountMenuScreen';
+export { default as ResearchLabScreen } from './ResearchLabScreen';
+export { default as CommunityReportScreen } from './CommunityReportScreen';

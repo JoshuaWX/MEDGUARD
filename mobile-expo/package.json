@@ -64,7 +64,7 @@
     "typescript": "~5.9.2"
   },
   "overrides": {
-    "shell-quote": "1.10.0",
+    "shell-quote": "1.11.0",
     "tar": "7.5.22"
   },
   "private": true

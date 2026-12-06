@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(13);
 
 select is(has_table_privilege('anon', 'public.push_devices', 'select'), false, 'anon cannot read device registrations');
 select is(has_table_privilege('authenticated', 'public.push_devices', 'select'), false, 'clients cannot read device registrations');
@@ -33,7 +33,8 @@ on conflict (expo_push_token) do update set user_id = excluded.user_id, disabled
 select is((select user_id from public.push_devices where expo_push_token = 'ExponentPushToken[medguard-notification-device-1]'), '66666666-6666-4666-8666-666666666666'::uuid, 'account switch reassigns one physical token instead of duplicating it');
 select is((select count(*) from public.push_devices where expo_push_token = 'ExponentPushToken[medguard-notification-device-1]'), 1::bigint, 'one token has exactly one device row');
 
-select is((select count(*) from cron.job where jobname in ('dispatch-risk-change-notifications', 'process-push-notification-receipts', 'ingest-official-health-news')), 3::bigint, 'risk, receipt, and official-news schedules are installed');
+select is((select count(*) from cron.job where jobname = 'dispatch-risk-change-notifications'), 0::bigint, 'research risk notifications remain unscheduled');
+select is((select count(*) from cron.job where jobname in ('process-push-notification-receipts', 'ingest-official-health-news')), 2::bigint, 'receipt and official-news schedules are installed');
 select is((select count(*) from cron.job where jobname = 'dispatch-health-posts'), 0::bigint, 'paid Health News SMS remains unscheduled');
 
 select * from finish();

@@ -20,6 +20,7 @@ const CLEAR_EMERGENCY_PATTERNS = [
   /\b(unconscious|unresponsive|passed out)\b/i,
   /\b(seizure|convulsion)\b/i,
   /\b(severe|heavy) bleeding\b/i,
+  /\b(?:cannot|can['’]?t|unable to)\s+breathe\b/i,
   /\b(chest pain).{0,60}\b(shortness of breath|trouble breathing|cannot breathe)\b/i,
   /\b(suicid(al|e)|kill myself|self[- ]harm)\b/i,
 ];

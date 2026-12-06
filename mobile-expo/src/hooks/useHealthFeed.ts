@@ -20,7 +20,8 @@ export const CATEGORY_META: Record<PostCategory, { label: string; icon: IconName
   announcement: { label: 'Announcement', icon: 'info', color: Colors.info },
 };
 
-export function relativeDate(iso: string): string {
+export function relativeDate(iso: string | null): string {
+  if (!iso) return 'Publication date unknown';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
   const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
@@ -41,13 +42,14 @@ export interface HealthPost {
   source: string;
   sourceUrl: string | null;
   imageUrl: string | null;
-  publishedAt: string;
+  publishedAt: string | null;
+  ingestedAt: string | null;
 }
 
 const CATEGORIES: PostCategory[] = ['official_update', 'outbreak_news', 'prevention_tip', 'announcement'];
 const FEED_CACHE_FRESH_MS = 15 * 60 * 1000;
-type FeedSnapshot = { posts: HealthPost[]; lastUpdatedAt: string | null };
-let sharedSnapshot: FeedSnapshot | null = null;
+export type SourceStatus = { source: string; lastAttemptAt: string | null; lastSuccessAt: string | null; failed: boolean };
+type FeedSnapshot = { posts: HealthPost[]; sourceStatuses: SourceStatus[]; statusUnavailable: boolean };
 let sharedRequest: Promise<FeedSnapshot> | null = null;
 
 export function mapHealthPost(r: Record<string, unknown>): HealthPost | null {
@@ -64,33 +66,26 @@ export function mapHealthPost(r: Record<string, unknown>): HealthPost | null {
     source: r.source ? String(r.source) : 'MedGuard',
     sourceUrl: r.source_url ? String(r.source_url) : null,
     imageUrl: r.image_url ? String(r.image_url) : null,
-    publishedAt: String(r.published_at ?? ''),
+    publishedAt: r.publication_date_verified === true && r.published_at ? String(r.published_at) : null,
+    ingestedAt: r.created_at ? String(r.created_at) : null,
   };
 }
 
-async function loadSharedFeed(force = false): Promise<FeedSnapshot> {
-  if (sharedSnapshot && !force) return sharedSnapshot;
+async function loadSharedFeed(): Promise<FeedSnapshot> {
   if (sharedRequest) return sharedRequest;
   sharedRequest = (async () => {
-    if (!force) {
-      const cached = await readPublicCache<FeedSnapshot>('health-news', 'feed', FEED_CACHE_FRESH_MS);
-      if (cached?.fresh) {
-        sharedSnapshot = cached.data;
-        return cached.data;
-      }
-    }
     if (!supabase) throw new Error('Not configured');
-    const [{ data, error: err }, { data: statusRows }] = await Promise.all([
-      supabase.from('health_posts').select('id, category, title, summary, body, disease, state, source, source_url, image_url, published_at').order('published_at', { ascending: false }).limit(50),
-      supabase.from('health_feed_status').select('last_success_at').not('last_success_at', 'is', null).order('last_success_at', { ascending: false }).limit(1),
+    const [{ data, error: err }, { data: statusRows, error: statusError }] = await Promise.all([
+      supabase.from('health_posts').select('id, category, title, summary, body, disease, state, source, source_url, image_url, published_at, publication_date_verified, created_at').order('published_at', { ascending: false, nullsFirst: false }).limit(50),
+      supabase.from('health_feed_status').select('source, last_attempt_at, last_success_at, last_error').order('source'),
     ]);
     if (err) throw err;
     const next: FeedSnapshot = {
       posts: ((data ?? []) as Array<Record<string, unknown>>).map(mapHealthPost).filter((post): post is HealthPost => post !== null),
-      lastUpdatedAt: statusRows?.[0]?.last_success_at ? String(statusRows[0].last_success_at) : null,
+      sourceStatuses: (statusRows ?? []).map((row: Record<string, unknown>) => ({ source: String(row.source), lastAttemptAt: row.last_attempt_at ? String(row.last_attempt_at) : null, lastSuccessAt: row.last_success_at ? String(row.last_success_at) : null, failed: Boolean(row.last_error) })),
+      statusUnavailable: Boolean(statusError) || !statusRows?.length,
     };
-    sharedSnapshot = next;
-    void writePublicCache('health-news', 'feed', next);
+    void writePublicCache('health-news-v2', 'feed', next);
     return next;
   })().finally(() => { sharedRequest = null; });
   return sharedRequest;
@@ -100,16 +95,20 @@ export function useHealthFeed(limit = 50) {
   const [posts, setPosts] = useState<HealthPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+  const [sourceStatuses, setSourceStatuses] = useState<SourceStatus[]>([]);
+  const [statusUnavailable, setStatusUnavailable] = useState(true);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const load = useCallback(async (force = false) => {
     let showedCache = false;
     if (!force) {
-      const cached = await readPublicCache<FeedSnapshot>('health-news', 'feed', FEED_CACHE_FRESH_MS);
+      const cached = await readPublicCache<FeedSnapshot>('health-news-v2', 'feed', FEED_CACHE_FRESH_MS);
       if (cached) {
         showedCache = true;
         setPosts(cached.data.posts.slice(0, limit));
-        setLastUpdatedAt(cached.data.lastUpdatedAt ?? cached.cachedAt);
+        setSourceStatuses(cached.data.sourceStatuses);
+        setStatusUnavailable(cached.data.statusUnavailable);
+        setCachedAt(cached.cachedAt);
         setLoading(false);
         if (cached.fresh) return;
       }
@@ -117,9 +116,11 @@ export function useHealthFeed(limit = 50) {
     if (!showedCache) setLoading(true);
     setError(null);
     try {
-      const snapshot = await loadSharedFeed(force || showedCache);
+      const snapshot = await loadSharedFeed();
       setPosts(snapshot.posts.slice(0, limit));
-      setLastUpdatedAt(snapshot.lastUpdatedAt);
+      setSourceStatuses(snapshot.sourceStatuses);
+      setStatusUnavailable(snapshot.statusUnavailable);
+      setCachedAt(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load health news');
     } finally {
@@ -131,23 +132,32 @@ export function useHealthFeed(limit = 50) {
     void load();
   }, [load]);
 
-  return { posts, loading, error, lastUpdatedAt, refresh: () => load(true) };
+  return { posts, loading, error, sourceStatuses, statusUnavailable, cachedAt, refresh: () => load(true) };
 }
 
 /** Load one exact post for notification deep links, including cold app launches. */
 export function useHealthPost(postId?: string, initialPost?: HealthPost) {
   const [post, setPost] = useState<HealthPost | undefined>(initialPost);
   const [loading, setLoading] = useState(Boolean(postId && !initialPost));
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!postId || initialPost?.id === postId) return;
     let active = true;
     setLoading(true);
-    supabase.from('health_posts').select('id, category, title, summary, body, disease, state, source, source_url, image_url, published_at').eq('id', postId).maybeSingle()
-      .then(({ data }: { data: Record<string, unknown> | null }) => { if (active) setPost(data ? mapHealthPost(data) ?? undefined : undefined); })
+    setPost(undefined);
+    setError(null);
+    if (!supabase) { setLoading(false); setError('Health news is unavailable.'); return; }
+    supabase.from('health_posts').select('id, category, title, summary, body, disease, state, source, source_url, image_url, published_at, publication_date_verified, created_at').eq('id', postId).maybeSingle()
+      .then(({ data, error: queryError }: { data: Record<string, unknown> | null; error: unknown }) => {
+        if (!active) return;
+        if (queryError) { setError('Could not load this update.'); return; }
+        setPost(data ? mapHealthPost(data) ?? undefined : undefined);
+      }, () => { if (active) setError('Could not load this update.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [initialPost?.id, postId]);
-  return { post, loading };
+  }, [initialPost?.id, postId, attempt]);
+  return { post, loading, error, retry: () => setAttempt((value) => value + 1) };
 }
 
 /** Latest post of a given category (e.g. the daily prevention tip). */

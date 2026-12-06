@@ -14,6 +14,12 @@ export type RootStackParamList = {
   Chatbot: undefined;
   Alerts: undefined;
   Settings: undefined;
+  Account: undefined;
+  Profile: undefined;
+  ResearchLab: undefined;
+  ExperimentalMap: { initialMode: 'risk' };
+  GeneralMap: undefined;
+  CommunityReport: undefined;
   BrainReport: { scope: 'area' | 'personal' };
   CycleTracker: undefined;
   HealthNews: undefined;
@@ -22,9 +28,9 @@ export type RootStackParamList = {
 
 export type MainTabParamList = {
   Home: undefined;
-  Map: undefined;
+  Updates: undefined;
+  Care: undefined;
   MyHealth: undefined;
-  Profile: undefined;
 };
 
 declare global {

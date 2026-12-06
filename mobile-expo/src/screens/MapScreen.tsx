@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ActivityIndicator,
   Linking,
@@ -57,10 +58,13 @@ const RISK_LEVEL_LABEL: Record<string, string> = {
 const MODE_META: Record<MapMode, { label: string; icon: 'stethoscope' | 'heart-pulse' | 'activity' }> = {
   facilities: { label: 'Clinics', icon: 'stethoscope' },
   treatment: { label: 'Treatment', icon: 'heart-pulse' },
-  risk: { label: 'Risk', icon: 'activity' },
+  risk: { label: 'Research', icon: 'activity' },
 };
 
 const MapScreen: React.FC = () => {
+  const route = useRoute<any>();
+  const navigation = useNavigation<any>();
+  const isResearchLab = route.name === 'ExperimentalMap';
   const insets = useSafeAreaInsets();
   const { isGuest } = useAuthGate();
   const { user: authUser } = useAuth();
@@ -76,7 +80,7 @@ const MapScreen: React.FC = () => {
 
   const mapRef = useRef<MapCanvasHandle | null>(null);
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
-  const [mapMode, setMapMode] = useState<MapMode>('facilities');
+  const [mapMode, setMapMode] = useState<MapMode>(route.params?.initialMode === 'risk' ? 'risk' : 'facilities');
   const [selectedDisease, setSelectedDisease] = useState<RiskDisease>('lassa');
   const [selectedState, setSelectedState] = useState<{ state: string; level: string | null; summary: string | null } | null>(null);
   const [facilityFilter, setFacilityFilter] = useState<FacilityFilter>('all');
@@ -84,7 +88,7 @@ const MapScreen: React.FC = () => {
   const [selectedFacility, setSelectedFacility] = useState<NearbyFacility | null>(null);
   const [loadingFacilities, setLoadingFacilities] = useState(false);
 
-  const { rows: riskRows, loading: riskLoading } = useRiskMap();
+  const { rows: riskRows, loading: riskLoading } = useRiskMap(isResearchLab);
   const riskLookup = useMemo(() => riskByState(riskRows, selectedDisease), [riskRows, selectedDisease]);
   const diseasesWithData = useMemo(() => new Set(riskRows.map((r) => r.disease)), [riskRows]);
   const [error, setError] = useState<string | null>(null);
@@ -219,10 +223,11 @@ const MapScreen: React.FC = () => {
   const selectedDiseaseLabel = RISK_DISEASES.find((d) => d.key === selectedDisease)?.label ?? 'Treatment';
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}> 
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.sm, borderBottomColor: colors.border, backgroundColor: colors.surface }]}> 
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.sm, borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
+        <Pressable onPress={() => navigation.goBack()} style={[styles.headerAction, { backgroundColor: colors.surfaceSunken, borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel="Go back"><Icon name="arrow-left" size={20} color={colors.text} /></Pressable>
         <View>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>Nearby Health Map</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>{isResearchLab ? 'Seasonal Indicator Lab' : 'Nearby Health Map'}</Text>
           <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
             {locationLoading
               ? 'Finding your area...'
@@ -238,6 +243,8 @@ const MapScreen: React.FC = () => {
           <Icon name="navigation" size={20} color={colors.primary} />
         </Pressable>
       </View>
+
+      {isResearchLab ? <View style={[styles.researchBoundary, { backgroundColor: colors.warningLight }]}><Icon name="flask" size={17} color={colors.warning} /><Text style={[styles.researchBoundaryText, { color: colors.text }]}>Experimental output only. It cannot create a warning, change care urgency, or trigger a notification.</Text></View> : null}
 
       <View style={styles.mapWrap}>
         {CAN_MOUNT_NATIVE_MAP ? (
@@ -284,7 +291,7 @@ const MapScreen: React.FC = () => {
         {/* Floating controls that sit ON the map (Maps-app style) */}
         <View style={[styles.floatingTop, { top: Spacing.sm }]} pointerEvents="box-none">
           <View style={[styles.toggle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            {(['facilities', 'treatment', 'risk'] as MapMode[]).map((m) => {
+            {(isResearchLab ? (['risk'] as MapMode[]) : (['facilities', 'treatment'] as MapMode[])).map((m) => {
               const active = mapMode === m;
               const meta = MODE_META[m];
               return (
@@ -299,7 +306,7 @@ const MapScreen: React.FC = () => {
                       ? 'Show clinics and pharmacies'
                       : m === 'treatment'
                         ? 'Find treatment centres for a disease'
-                        : 'Show disease risk map'
+                        : 'Show experimental indicator'
                   }
                 >
                   <Icon
@@ -369,7 +376,7 @@ const MapScreen: React.FC = () => {
       <View style={[styles.bottomSheet, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: insets.bottom + Spacing.sm + TAB_BAR_OVERLAY_GUARD }]}>
         {mapMode === 'risk' ? (
           <>
-            <Text style={[styles.sheetTitle, { color: colors.text }]}>Disease risk projection</Text>
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>Experimental seasonal indicator</Text>
             <View style={styles.legendBar}>
               <Text style={[styles.legendBarLabel, { color: colors.textMuted }]}>Low</Text>
               <View style={styles.legendSwatches}>
@@ -380,33 +387,33 @@ const MapScreen: React.FC = () => {
               <Text style={[styles.legendBarLabel, { color: colors.textMuted }]}>High</Text>
               <View style={[styles.legendDivider, { backgroundColor: colors.border }]} />
               <View style={[styles.legendDot, { backgroundColor: NO_DATA_FILL }]} />
-              <Text style={[styles.legendBarLabel, { color: colors.textMuted }]}>No forecast</Text>
+              <Text style={[styles.legendBarLabel, { color: colors.textMuted }]}>No model output</Text>
             </View>
             {riskLoading ? (
               <View style={styles.loadingRow}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading risk projections...</Text>
+                <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading research output...</Text>
               </View>
             ) : selectedState ? (
               <View style={[styles.selectedCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
                 <View style={styles.riskDetailHead}>
                   <View style={[styles.legendSwatch, { backgroundColor: riskColor(selectedDisease, (selectedState.level as any) ?? null) }]} />
                   <Text style={[styles.selectedName, { color: colors.text }]}>
-                    {selectedState.state.replace(/\b\w/g, (c) => c.toUpperCase())} · {selectedState.level ? RISK_LEVEL_LABEL[selectedState.level] : 'No forecast'}
+                    {selectedState.state.replace(/\b\w/g, (c) => c.toUpperCase())} · {selectedState.level ? RISK_LEVEL_LABEL[selectedState.level] : 'No model output'}
                   </Text>
                 </View>
                 <Text style={[styles.selectedMeta, { color: colors.textSecondary }]} numberOfLines={4}>
                   {selectedState.summary
                     || (riskLookup.size === 0
-                      ? 'No forecast has been published for this disease yet.'
-                      : 'No active forecast for this state.')}
+                      ? 'No research output has been generated for this disease yet.'
+                      : 'No active research output for this state.')}
                 </Text>
               </View>
             ) : (
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                 {riskLookup.size === 0
-                  ? 'No forecast published for this disease yet. Lassa fever is available first.'
-                  : 'Tap a colored state to see its projected risk. Colors are a risk projection, not a confirmed outbreak.'}
+                  ? 'No research output has been generated for this disease yet. Lassa fever is available first.'
+                  : 'Tap a colored state to inspect the experimental model output. It is not evidence of a current outbreak.'}
               </Text>
             )}
           </>
@@ -555,6 +562,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     ...Shadows.sm,
   },
+  researchBoundary: { minHeight: 48, paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  researchBoundaryText: { flex: 1, fontFamily: FontFamily.medium, fontSize: FontSize.xs, lineHeight: 18 },
   headerTitle: {
     fontFamily: FontFamily.display,
     fontSize: FontSize.lg,
