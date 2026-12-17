@@ -10,8 +10,9 @@
   "scripts": {
     "mobile:start": "npm --prefix mobile-expo start",
     "mobile:android": "npm --prefix mobile-expo run android",
+    "mobile:apk": "node scripts/build-android-apk.mjs",
     "mobile:typecheck": "cd mobile-expo && npx tsc --noEmit",
-    "mobile:test:contracts": "node --import tsx --test mobile-expo/scripts/runtime-contracts.test.ts mobile-expo/scripts/warning-display.test.ts",
+    "mobile:test:contracts": "node --import tsx --test mobile-expo/scripts/runtime-contracts.test.ts mobile-expo/scripts/warning-display.test.ts mobile-expo/scripts/location-policy.test.ts",
     "edge:test:notifications": "node --import tsx --test supabase/functions/_shared/__tests__/chat-safety.test.ts supabase/functions/_shared/__tests__/push.test.ts",
     "edge:test:news": "node --import tsx --test supabase/functions/_shared/__tests__/health-news-source.test.ts",
     "edge:check:news": "deno check --node-modules-dir=auto --config supabase/functions/deno.json supabase/functions/ingest-health-news/index.ts",

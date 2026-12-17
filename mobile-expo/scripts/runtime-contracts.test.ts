@@ -184,15 +184,39 @@ test('facility cache identity includes the authenticated owner and clears by nam
   assert.match(cache, /clearSecureUserNamespace/);
 });
 
-test('release 5 native metadata and Health Connect handlers are deterministic', () => {
-  const app = JSON.parse(read('app.json')) as { expo: { android: { versionCode: number }; ios: { buildNumber: string }; plugins: unknown[] } };
+test('release 6 native metadata and Health Connect handlers are deterministic', () => {
+  const app = JSON.parse(read('app.json')) as { expo: { version: string; android: { versionCode: number }; ios: { buildNumber: string }; plugins: unknown[] } };
   const gradle = read('android/app/build.gradle');
   const manifest = read('android/app/src/main/AndroidManifest.xml');
-  assert.equal(app.expo.android.versionCode, 5);
-  assert.equal(app.expo.ios.buildNumber, '5');
+  assert.equal(app.expo.version, '1.1.1');
+  assert.equal(app.expo.android.versionCode, 6);
+  assert.equal(app.expo.ios.buildNumber, '6');
   assert.doesNotMatch(JSON.stringify(app.expo.plugins), /"react-native-health-connect"/);
-  assert.match(gradle, /versionCode 5/);
+  assert.match(gradle, /versionCode 6/);
+  assert.match(gradle, /versionName "1\.1\.1"/);
   assert.match(gradle, /signingConfig signingConfigs\.release/);
   assert.doesNotMatch(gradle, /release \{[\s\S]{0,240}signingConfig signingConfigs\.debug/);
   assert.equal((manifest.match(/androidx\.health\.ACTION_SHOW_PERMISSIONS_RATIONALE/g) ?? []).length, 1);
+});
+
+test('Sentry runtime DSN and build uploader target the same EU region', () => {
+  const sentry = read('src/services/sentry.ts');
+  const app = JSON.parse(read('app.json')) as { expo: { plugins: unknown[] } };
+  assert.match(sentry, /ingest\.de\.sentry\.io/);
+  assert.match(JSON.stringify(app.expo.plugins), /https:\/\/de\.sentry\.io\//);
+});
+
+test('signed-in Home mounts the permission primer for location and notifications', () => {
+  const home = read('src/screens/HomeScreen.tsx');
+  assert.match(home, /<PermissionsPrimerModal\s*\/>/);
+  assert.match(home, /from '\.\.\/components'/);
+});
+
+test('Home surfaces location failures and the context bounds GPS waits', () => {
+  const home = read('src/screens/HomeScreen.tsx');
+  const context = read('src/hooks/LocationContext.tsx');
+  assert.match(home, /locationError/);
+  assert.match(context, /hasServicesEnabledAsync/);
+  assert.match(context, /locationFailureMessage\('verification_failed'\)/);
+  assert.match(context, /captureOperationalError\('location\.verify'/);
 });

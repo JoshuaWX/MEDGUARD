@@ -3,7 +3,7 @@
     "name": "MedGuard",
     "slug": "medguard",
     "scheme": "medguard",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.medguard.ng",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "MedGuard uses your location to personalize health alerts and verify your state.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "If you opt in, MedGuard updates your health alert area while the app is closed.",
@@ -34,7 +34,7 @@
         "backgroundColor": "#0B7C8C"
       },
       "edgeToEdgeEnabled": true,
-      "versionCode": 5,
+      "versionCode": 6,
       "predictiveBackGestureEnabled": false,
       "package": "com.medguard.ng",
       "blockedPermissions": [

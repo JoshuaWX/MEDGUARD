@@ -4,8 +4,9 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { BorderRadius, FontFamily, FontSize, LineHeight, Shadows, Spacing } from '../../theme';
-import { AreaPickerModal, Card, Icon, PathwayHeader } from '../components';
+import { AreaPickerModal, Card, Icon, PathwayHeader, PermissionsPrimerModal } from '../components';
 import { useCholeraPathway } from '../hooks/CholeraPathwayContext';
+import { useLocationContext } from '../hooks/LocationContext';
 import { useTheme } from '../hooks/useTheme';
 import { useUser } from '../hooks/useUser';
 
@@ -14,6 +15,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { user } = useUser();
+  const { error: locationError, locationSharingEnabled } = useLocationContext();
   const pathway = useCholeraPathway();
   const [areaOpen, setAreaOpen] = useState(false);
   const liveWarnings = useMemo(() => pathway.warnings?.warnings.filter((item) => !item.is_training) ?? [], [pathway.warnings]);
@@ -50,6 +52,8 @@ export default function HomeScreen() {
           <Text style={[styles.change, { color: colors.primary }]}>Change</Text>
         </Pressable>
 
+        {locationError && locationSharingEnabled ? <Card variant="sunken" style={styles.messageCard}><Text style={[styles.messageTitle, { color: colors.text }]}>Location unavailable</Text><Text style={[styles.messageBody, { color: colors.textSecondary }]}>{locationError}</Text></Card> : null}
+
         {pathway.warningError ? <Card variant="sunken" style={styles.messageCard}><Text style={[styles.messageTitle, { color: colors.text }]}>Updates could not be checked</Text><Text style={[styles.messageBody, { color: colors.textSecondary }]}>The last response was not treated as proof that your area is safe. Pull down to retry.</Text></Card> : null}
 
         {pathway.selectedState ? (
@@ -78,6 +82,7 @@ export default function HomeScreen() {
         </Pressable>
       </ScrollView>
       <AreaPickerModal visible={areaOpen} state={pathway.selectedState} lga={pathway.selectedLga} onClose={() => setAreaOpen(false)} onSelect={pathway.setArea} />
+      <PermissionsPrimerModal />
     </View>
   );
 }

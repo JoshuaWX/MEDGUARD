@@ -7,6 +7,8 @@ import { supabase } from '../services/supabase';
 import { useAuth } from './useAuth';
 import { clearConfirmedLocationCache, readConfirmedLocationCache, type DeviceLocation, verifyAndPersistLocation, writeConfirmedLocationCache } from '../services/locationSync';
 import { startBackgroundLocationUpdates, stopBackgroundLocationUpdates, type BackgroundLocationStartResult } from '../services/backgroundLocationTask';
+import { locationAutoAction, locationFailureMessage, withTimeout } from '../services/locationPolicy';
+import { captureOperationalError } from '../services/sentry';
 
 const FOREGROUND_TIME_MS = 60_000;
 const FOREGROUND_DISTANCE_M = 50;
@@ -49,8 +51,8 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
     if (mounted.current) { setLocation(null); setGeocoded(null); setAlertArea(null); setBackgroundLocationEnabledState(false); }
   }, [stopWatching]);
   const requestPermission = useCallback(async () => {
-    try { const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync(); if (mounted.current) { setPermissionStatus(status); setPermissionCanAskAgain(canAskAgain); setError(status === 'granted' ? null : 'Location permission denied. Your home state will be used for alerts.'); } return status === 'granted'; }
-    catch { if (mounted.current) setError('Unable to request location permission.'); return false; }
+    try { const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync(); if (mounted.current) { setPermissionStatus(status); setPermissionCanAskAgain(canAskAgain); setError(status === 'granted' ? null : locationFailureMessage('permission_denied')); } return status === 'granted'; }
+    catch { if (mounted.current) setError(locationFailureMessage('unavailable')); return false; }
   }, []);
   const refreshPermissionStatus = useCallback(async () => {
     const [foreground, background] = await Promise.all([
@@ -71,12 +73,26 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
       if (!mounted.current || id !== activeUserId.current || revision !== observationRevision.current) return;
       const geo = { address: confirmed.address, state: confirmed.state, city: null, country: 'Nigeria', region: confirmed.state };
       setGeocoded(geo); setAlertArea({ state: confirmed.state, source: 'gps', updatedAt: confirmed.observedAt }); await writeConfirmedLocationCache(id, confirmed);
-    } catch { /* retain the last server-confirmed area */ }
+    } catch (err) {
+      if (mounted.current && id === activeUserId.current && revision === observationRevision.current) {
+        setError(locationFailureMessage('verification_failed'));
+        captureOperationalError('location.verify', err);
+      }
+    }
   }, [isOnline, locationSharingEnabled, sessionTrust]);
   const refreshLocation = useCallback(async (): Promise<LocationData | null> => {
     try { setLoading(true); setError(null); let granted = permissionStatus === 'granted'; if (!granted) granted = await requestPermission(); if (!granted) return null;
-      const point = toPoint(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })); if (mounted.current) setLocation(point); if (locationSharingEnabled) void confirmLocation(point); return point;
-    } catch { if (mounted.current) setError('Unable to get your current location.'); return null; } finally { if (mounted.current) setLoading(false); }
+      if (!(await Location.hasServicesEnabledAsync())) { if (mounted.current) setError(locationFailureMessage('services_disabled')); return null; }
+      let position: Location.LocationObject;
+      try {
+        position = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), 15_000, 'Location request timed out');
+      } catch {
+        const lastKnown = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 }).catch(() => null);
+        if (!lastKnown) { if (mounted.current) setError(locationFailureMessage('unavailable')); return null; }
+        position = lastKnown;
+      }
+      const point = toPoint(position); if (mounted.current) setLocation(point); if (locationSharingEnabled) void confirmLocation(point); return point;
+    } catch { if (mounted.current) setError(locationFailureMessage('unavailable')); return null; } finally { if (mounted.current) setLoading(false); }
   }, [confirmLocation, locationSharingEnabled, permissionStatus, requestPermission]);
   const startWatching = useCallback(async () => {
     if (watcher.current || !locationSharingEnabled || !activeUserId.current) return; let granted = permissionStatus === 'granted'; if (!granted) granted = await requestPermission(); if (!granted) return;
@@ -147,7 +163,13 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
       if (sharing && data.latitude != null && data.longitude != null && !cached) setLocation({ latitude: data.latitude, longitude: data.longitude, accuracy: data.location_accuracy_meters ?? null, altitude: null, timestamp: data.location_observed_at ? new Date(data.location_observed_at).getTime() : Date.now() });
       const [{ status, canAskAgain }, backgroundPermission] = await Promise.all([Location.getForegroundPermissionsAsync(), Location.getBackgroundPermissionsAsync()]);
       if (!cancelled) { setPermissionStatus(status); setPermissionCanAskAgain(canAskAgain); setBackgroundPermissionStatus(backgroundPermission.status); setBackgroundPermissionCanAskAgain(backgroundPermission.canAskAgain); }
-      if (sharing && status === 'granted') {
+      const autoAction = locationAutoAction({
+        hasUser: Boolean(id),
+        isVerifiedSession: sessionTrust === 'verified',
+        sharingEnabled: sharing,
+        permissionStatus: status,
+      });
+      if (autoAction === 'fetch_current') {
         void refreshLocation();
         void startWatching();
         if (data.background_location_enabled) {
@@ -158,7 +180,7 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
           });
         }
       }
-      else if (sharing && status === 'denied') {
+      else if (autoAction === 'fallback_manual') {
         // A revoked/denied foreground permission immediately returns alerts to
         // the persisted home state, including push targeting and Personal Brain.
         const { data: fallback } = await supabase.rpc('set_location_preferences', { p_use_location: false, p_background_location_enabled: false });
