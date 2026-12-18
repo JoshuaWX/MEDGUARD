@@ -184,6 +184,8 @@ const MapScreen: React.FC = () => {
         icon="map"
         buttonText="Go Back"
         showHomeButton
+        statusLabel="Sign in required"
+        showProgress={false}
       />
     );
   }

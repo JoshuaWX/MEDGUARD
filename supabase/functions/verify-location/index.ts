@@ -2,6 +2,7 @@ import { serve } from 'std/http/server';
 import { corsHeaders } from '../_shared/cors.ts';
 import { createUserClient } from '../_shared/supabase.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
+import { detectNigerianState } from '../_shared/nigeria-geo.ts';
 
 type VerifyLocationRequest = {
   latitude: number;
@@ -93,23 +94,34 @@ serve(async (req: Request) => {
       );
     }
 
-    const nominatim = new URL('https://nominatim.openstreetmap.org/reverse');
-    nominatim.searchParams.set('format', 'jsonv2');
-    nominatim.searchParams.set('lat', String(latitude));
-    nominatim.searchParams.set('lon', String(longitude));
-    nominatim.searchParams.set('zoom', '10');
-    nominatim.searchParams.set('addressdetails', '1');
+    let detectedState: string | null = null;
+    let address: string | null = null;
+    try {
+      const nominatim = new URL('https://nominatim.openstreetmap.org/reverse');
+      nominatim.searchParams.set('format', 'jsonv2');
+      nominatim.searchParams.set('lat', String(latitude));
+      nominatim.searchParams.set('lon', String(longitude));
+      nominatim.searchParams.set('zoom', '10');
+      nominatim.searchParams.set('addressdetails', '1');
 
-    const reverseRes = await fetch(nominatim, {
-      headers: { 'User-Agent': 'MedGuard/1.0 (Supabase Edge Function)', Accept: 'application/json' },
-    });
-    if (!reverseRes.ok) return jsonResponse({ error: 'reverse geocoding failed' }, { status: 502 });
-
-    const reverseJson: any = await reverseRes.json();
-    const address = reverseJson?.address ?? {};
-    const detectedState = canonicalNigerianState(
-      address.state ?? address.region ?? address.state_district ?? address.county ?? address.province,
-    );
+      const reverseRes = await fetch(nominatim, {
+        headers: { 'User-Agent': 'MedGuard/1.0 (Supabase Edge Function)', Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (reverseRes.ok) {
+        const reverseJson: any = await reverseRes.json();
+        const addressParts = reverseJson?.address ?? {};
+        detectedState = canonicalNigerianState(
+          addressParts.state ?? addressParts.region ?? addressParts.state_district ?? addressParts.county ?? addressParts.province,
+        );
+        address = typeof reverseJson?.display_name === 'string' ? reverseJson.display_name : null;
+      }
+    } catch {
+      // External reverse geocoding is best-effort; the offline Nigeria lookup below is authoritative for supported states.
+    }
+    if (!detectedState) {
+      detectedState = detectNigerianState(latitude, longitude);
+    }
     if (!detectedState) {
       return jsonResponse({ error: 'Location is outside a supported Nigerian state' }, { status: 422 });
     }
@@ -132,7 +144,7 @@ serve(async (req: Request) => {
       latitude,
       longitude,
       detectedState,
-      address: typeof reverseJson?.display_name === 'string' ? reverseJson.display_name : null,
+      address,
       observedAt,
       persisted: Boolean(userId),
     });

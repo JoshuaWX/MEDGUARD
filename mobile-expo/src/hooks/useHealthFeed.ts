@@ -71,14 +71,29 @@ export function mapHealthPost(r: Record<string, unknown>): HealthPost | null {
   };
 }
 
+const BASE_POST_COLUMNS = 'id, category, title, summary, body, disease, state, source, source_url, image_url, published_at, created_at';
+
+function isMissingProvenanceColumn(error: unknown): boolean {
+  const candidate = error as { code?: string; message?: string } | null;
+  return candidate?.code === '42703' || /publication_date_verified/i.test(String(candidate?.message ?? ''));
+}
+
 async function loadSharedFeed(): Promise<FeedSnapshot> {
   if (sharedRequest) return sharedRequest;
   sharedRequest = (async () => {
     if (!supabase) throw new Error('Not configured');
-    const [{ data, error: err }, { data: statusRows, error: statusError }] = await Promise.all([
-      supabase.from('health_posts').select('id, category, title, summary, body, disease, state, source, source_url, image_url, published_at, publication_date_verified, created_at').order('published_at', { ascending: false, nullsFirst: false }).limit(50),
+    const [{ data: initialData, error: initialError }, { data: statusRows, error: statusError }] = await Promise.all([
+      supabase.from('health_posts').select(`${BASE_POST_COLUMNS}, publication_date_verified`).order('published_at', { ascending: false, nullsFirst: false }).limit(50),
       supabase.from('health_feed_status').select('source, last_attempt_at, last_success_at, last_error').order('source'),
     ]);
+    let data = initialData;
+    let err = initialError;
+    if (err && isMissingProvenanceColumn(err)) {
+      // Older deployed schemas predate publication provenance; keep news usable.
+      const legacy = await supabase.from('health_posts').select(BASE_POST_COLUMNS).order('published_at', { ascending: false, nullsFirst: false }).limit(50);
+      data = legacy.data;
+      err = legacy.error;
+    }
     if (err) throw err;
     const next: FeedSnapshot = {
       posts: ((data ?? []) as Array<Record<string, unknown>>).map(mapHealthPost).filter((post): post is HealthPost => post !== null),
@@ -148,9 +163,17 @@ export function useHealthPost(postId?: string, initialPost?: HealthPost) {
     setPost(undefined);
     setError(null);
     if (!supabase) { setLoading(false); setError('Health news is unavailable.'); return; }
-    supabase.from('health_posts').select('id, category, title, summary, body, disease, state, source, source_url, image_url, published_at, publication_date_verified, created_at').eq('id', postId).maybeSingle()
-      .then(({ data, error: queryError }: { data: Record<string, unknown> | null; error: unknown }) => {
+    const query = (columns: string) => supabase!.from('health_posts').select(columns).eq('id', postId).maybeSingle();
+    query(`${BASE_POST_COLUMNS}, publication_date_verified`)
+      .then(async ({ data, error: queryError }: { data: Record<string, unknown> | null; error: any }) => {
         if (!active) return;
+        if (queryError && isMissingProvenanceColumn(queryError)) {
+          const legacy = await query(BASE_POST_COLUMNS);
+          if (!active) return;
+          if (legacy.error) { setError('Could not load this update.'); return; }
+          setPost(legacy.data ? mapHealthPost(legacy.data as Record<string, unknown>) ?? undefined : undefined);
+          return;
+        }
         if (queryError) { setError('Could not load this update.'); return; }
         setPost(data ? mapHealthPost(data) ?? undefined : undefined);
       }, () => { if (active) setError('Could not load this update.'); })

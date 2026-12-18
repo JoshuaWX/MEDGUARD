@@ -36,6 +36,11 @@ export function getCurrentBuildNumber() {
 export async function checkVersionPolicy(): Promise<VersionGateResult> {
   const currentBuild = getCurrentBuildNumber();
 
+  // Web has no native build number; the native update policy must not block it.
+  if (Platform.OS === 'web') {
+    return { status: 'allowed', currentBuild };
+  }
+
   if (!supabaseConfigured) {
     return { status: 'check_failed', currentBuild, message: toUserMessage(null, 'version') };
   }

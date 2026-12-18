@@ -74,6 +74,10 @@ interface FeatureBlockedScreenProps {
   onButtonPress?: () => void;
   /** Show secondary "Return Home" option */
   showHomeButton?: boolean;
+  /** Badge shown above the description */
+  statusLabel?: string;
+  /** Development progress bar; hide for sign-in gates on shipped features */
+  showProgress?: boolean;
 }
 
 // ============================================================================
@@ -266,6 +270,8 @@ const FeatureBlockedScreen: React.FC<FeatureBlockedScreenProps> = ({
   buttonText = 'Go Back',
   onButtonPress,
   showHomeButton = true,
+  statusLabel = 'Under Development',
+  showProgress = true,
 }) => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -357,11 +363,11 @@ const FeatureBlockedScreen: React.FC<FeatureBlockedScreenProps> = ({
           style={[styles.statusBadge, isDark && styles.statusBadgeDark]}
         >
           <View style={styles.statusDot} />
-          <Text style={styles.statusText}>Under Development</Text>
+          <Text style={styles.statusText}>{statusLabel}</Text>
         </Animated.View>
 
         {/* Description */}
-        <Animated.Text 
+        <Animated.Text
           entering={FadeInDown.delay(500).duration(500)}
           style={[styles.description, { color: colors.textSecondary }]}
         >
@@ -369,15 +375,17 @@ const FeatureBlockedScreen: React.FC<FeatureBlockedScreenProps> = ({
         </Animated.Text>
 
         {/* Progress indicator */}
-        <Animated.View 
-          entering={FadeIn.delay(600).duration(500)}
-          style={styles.progressSection}
-        >
-          <Text style={[styles.progressLabel, { color: colors.textMuted }]}>
-            Development in progress
-          </Text>
-          <AnimatedProgressBar isDark={isDark} />
-        </Animated.View>
+        {showProgress ? (
+          <Animated.View
+            entering={FadeIn.delay(600).duration(500)}
+            style={styles.progressSection}
+          >
+            <Text style={[styles.progressLabel, { color: colors.textMuted }]}>
+              Development in progress
+            </Text>
+            <AnimatedProgressBar isDark={isDark} />
+          </Animated.View>
+        ) : null}
 
         {/* Buttons */}
         <Animated.View 

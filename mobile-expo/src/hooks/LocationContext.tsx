@@ -81,7 +81,14 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
     }
   }, [isOnline, locationSharingEnabled, sessionTrust]);
   const refreshLocation = useCallback(async (): Promise<LocationData | null> => {
-    try { setLoading(true); setError(null); let granted = permissionStatus === 'granted'; if (!granted) granted = await requestPermission(); if (!granted) return null;
+    try { setLoading(true); setError(null);
+      let granted = permissionStatus === 'granted';
+      if (!granted) {
+        const current = await Location.getForegroundPermissionsAsync().catch(() => null);
+        if (current && mounted.current) { setPermissionStatus(current.status); setPermissionCanAskAgain(current.canAskAgain); }
+        granted = current?.status === 'granted';
+      }
+      if (!granted) granted = await requestPermission(); if (!granted) return null;
       if (!(await Location.hasServicesEnabledAsync())) { if (mounted.current) setError(locationFailureMessage('services_disabled')); return null; }
       let position: Location.LocationObject;
       try {
@@ -99,6 +106,11 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
     try { watcher.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: FOREGROUND_TIME_MS, distanceInterval: FOREGROUND_DISTANCE_M }, (position) => { const point = toPoint(position); if (mounted.current) setLocation(point); void confirmLocation(point); }); if (mounted.current) setIsTracking(true); }
     catch { if (mounted.current) setError('Unable to start location updates.'); }
   }, [confirmLocation, locationSharingEnabled, permissionStatus, requestPermission]);
+  // Keep the session effect stable while still invoking the latest callbacks.
+  const refreshLocationRef = useRef(refreshLocation);
+  refreshLocationRef.current = refreshLocation;
+  const startWatchingRef = useRef(startWatching);
+  startWatchingRef.current = startWatching;
   const setLocationSharing = useCallback(async (enabled: boolean) => {
     const id = activeUserId.current; if (!id || sessionTrust !== 'verified') return false;
     const { data, error: rpcError } = await supabase.rpc('set_location_preferences', { p_use_location: enabled, p_background_location_enabled: enabled && backgroundLocationEnabled });
@@ -170,8 +182,8 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
         permissionStatus: status,
       });
       if (autoAction === 'fetch_current') {
-        void refreshLocation();
-        void startWatching();
+        void refreshLocationRef.current();
+        void startWatchingRef.current();
         if (data.background_location_enabled) {
           void startBackgroundLocationUpdates().then(async (result) => {
             if (result.ok || cancelled) return;
@@ -188,9 +200,9 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
       }
     })();
     return () => { cancelled = true; mounted.current = false; stopWatching(); };
-  }, [clearLocationState, refreshLocation, sessionTrust, startWatching, stopWatching, user?.id]);
+  }, [clearLocationState, sessionTrust, stopWatching, user?.id]);
   useEffect(() => NetInfo.addEventListener((state) => setIsOnline(state.isConnected ?? true)), []);
-  useEffect(() => { const sub = AppState.addEventListener('change', (next) => { const prior = appState.current; appState.current = next; if (prior.match(/inactive|background/) && next === 'active') { void refreshPermissionStatus(); if (locationSharingEnabled) void refreshLocation(); } }); return () => sub.remove(); }, [locationSharingEnabled, refreshLocation, refreshPermissionStatus]);
+  useEffect(() => { const sub = AppState.addEventListener('change', (next) => { const prior = appState.current; appState.current = next; if (prior.match(/inactive|background/) && next === 'active') { void refreshPermissionStatus(); if (locationSharingEnabled) void refreshLocationRef.current(); } }); return () => sub.remove(); }, [locationSharingEnabled, refreshPermissionStatus]);
 
   return <LocationContext.Provider value={{ location, geocoded, alertArea, locationSharingEnabled, backgroundLocationEnabled, loading: loading || !initialized, error, permissionStatus, permissionCanAskAgain, backgroundPermissionStatus, backgroundPermissionCanAskAgain, isTracking, isOnline, requestPermission, refreshPermissionStatus, refreshLocation, startWatching, stopWatching, setLocationSharing, setBackgroundLocationEnabled, setManualAlertState, verifyLocation, permissionGranted: permissionStatus === 'granted' }}>{children}</LocationContext.Provider>;
 };

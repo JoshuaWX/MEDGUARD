@@ -6,9 +6,11 @@
  */
 
 import 'react-native-url-polyfill/auto';
-import { createClient, processLock } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
+import { createClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { authStorage } from './authStorage';
+import { createAuthLock } from './authLock';
 
 // Read from Expo public environment variables (configured in app.json or .env)
 const SUPABASE_URL =
@@ -87,6 +89,11 @@ if (!isSupabaseConfigured) {
   );
 }
 
+// Browsers use the built-in navigator.locks implementation. React Native has no
+// Web Locks API, so it uses our serialized lock without the timer-leak warnings
+// from @supabase/auth-js's processLock.
+const authLock = Platform.OS === 'web' ? undefined : createAuthLock();
+
 const createConfiguredSupabase = () =>
   createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: {
@@ -95,7 +102,7 @@ const createConfiguredSupabase = () =>
         persistSession: true,
         detectSessionInUrl: false,
         flowType: 'pkce',
-        lock: processLock,
+        ...(authLock ? { lock: authLock } : {}),
       },
     });
 

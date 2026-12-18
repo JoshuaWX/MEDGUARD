@@ -151,6 +151,8 @@ const MyHealthScreen: React.FC = () => {
         icon="health"
         buttonText="Go Back"
         showHomeButton={true}
+        statusLabel="Sign in required"
+        showProgress={false}
       />
     );
   }

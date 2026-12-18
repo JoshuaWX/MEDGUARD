@@ -476,6 +476,8 @@ const ProfileScreen: React.FC = () => {
         icon="generic"
         buttonText="Go Back"
         showHomeButton={true}
+        statusLabel="Sign in required"
+        showProgress={false}
       />
     );
   }

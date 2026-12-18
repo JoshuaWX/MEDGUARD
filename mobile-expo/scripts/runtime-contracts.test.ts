@@ -220,3 +220,32 @@ test('Home surfaces location failures and the context bounds GPS waits', () => {
   assert.match(context, /locationFailureMessage\('verification_failed'\)/);
   assert.match(context, /captureOperationalError\('location\.verify'/);
 });
+
+test('web skips the native version gate and auth uses a leak-free lock', () => {
+  const policy = read('src/services/versionPolicy.ts');
+  const supabaseService = read('src/services/supabase.ts');
+  assert.match(policy, /Platform\.OS === 'web'[\s\S]{0,120}status: 'allowed'/);
+  assert.doesNotMatch(supabaseService, /import \{[^}]*processLock/);
+  assert.doesNotMatch(supabaseService, /lock:\s*processLock/);
+  assert.match(supabaseService, /createAuthLock/);
+});
+
+test('location session effect stays stable and guest gates say sign in required', () => {
+  const context = read('src/hooks/LocationContext.tsx');
+  const myHealth = read('src/screens/MyHealthScreen.tsx');
+  const map = read('src/screens/MapScreen.tsx');
+  const profile = read('src/screens/ProfileScreen.tsx');
+  assert.match(context, /refreshLocationRef\.current\(\)/);
+  assert.match(context, /\[clearLocationState, sessionTrust, stopWatching, user\?\.id\]/);
+  for (const screen of [myHealth, map, profile]) {
+    assert.match(screen, /statusLabel="Sign in required"/);
+    assert.match(screen, /showProgress=\{false\}/);
+  }
+});
+
+test('health feed degrades gracefully when publication provenance column is missing', () => {
+  const feed = read('src/hooks/useHealthFeed.ts');
+  assert.match(feed, /isMissingProvenanceColumn/);
+  assert.match(feed, /42703/);
+  assert.match(feed, /BASE_POST_COLUMNS/);
+});
