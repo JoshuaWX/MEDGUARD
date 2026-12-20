@@ -211,4 +211,10 @@ Priority order (highest ROI first):
   NCDC actuals (Brier/accuracy); currently reports "no outcome window complete yet" (needs wk49–52).
   Promotion gate: ≥12 completed weekly forecasts and prospective Brier beating the seasonal baseline.
 - **Tests**: 16/16 ML unit tests pass; mobile contracts 31/31 + typecheck clean.
-- **Merge/enable**: branch merged to `main` and workflow enabled (see git log).
+- **Merge/enable**: branch merged to `main` (`c14d197`) and pushed; both workflows active.
+  Manual forecast run `50645722218` succeeded (~12 min): 342 weekly rows through wk48,
+  logistic winner, 12 Lassa + 16 cholera + 37 malaria rows upserted and logged; prospective
+  scorecard ran ("no outcome window complete yet"). Watcher run `50647223406` read cutoff
+  `2026-11-23` from `forecast_log`, detected no newer NCDC/ReliefWeb report, and exited 1 with
+  the stale alert (27d > 14d) — expected until NCDC publishes wk49+; the scheduled daily
+  watcher will auto-run the forecast when a newer report appears.
