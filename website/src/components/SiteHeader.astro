@@ -1,53 +1,64 @@
 ---
 import Brand from './Brand.astro';
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
-const current = (href: string) => href.startsWith('/#') ? path === '/' : path === href;
+const current = (href: string) => path === href;
 ---
 <header class="site-header" data-site-header>
-  <div class="shell site-header__inner">
-    <div class="site-rail" aria-label="Primary navigation" data-site-nav>
-      <a class="site-rail__brand" href="/" aria-label="MedGuard home"><img src="/brand/medguard-splash.png" alt="" /></a>
-      <nav class="site-dock" data-site-nav>
-        <a href="/#why" aria-current={current('/#why') ? 'page' : undefined}>Why MedGuard</a>
+  <div class="site-header__inner">
+    <div class="site-rail" data-site-nav>
+      <Brand />
+      <nav class="site-dock" aria-label="Primary navigation">
         <a href="/how-it-works" aria-current={current('/how-it-works') ? 'page' : undefined}>How it works</a>
-        <a href="/pilot" aria-current={current('/pilot') ? 'page' : undefined}>Pilot brief</a>
+        <a href="/#app">The app</a>
         <a href="/safety" aria-current={current('/safety') ? 'page' : undefined}>Safety</a>
-        <a href="/#download">Download Android</a>
+        <a href="/pilot" aria-current={current('/pilot') ? 'page' : undefined}>Pilot brief</a>
+        <a href="/#faq">FAQ</a>
       </nav>
-      <a class="site-rail__cta" href="/#waitlist">Join prototype</a>
+      <div class="site-rail__actions">
+        <a class="rail-link" href="/#inquiry">Explore a pilot</a>
+        <a class="rail-cta" href="/#waitlist">Join the prototype <span class="rail-cta__arrow" aria-hidden="true">→</span></a>
+        <button class="menu-button" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-navigation" data-menu-button>
+          <span class="menu-button__mark" aria-hidden="true"><i></i><i></i></span>
+        </button>
+      </div>
     </div>
-    <div class="site-header__mobile-brand"><Brand /></div>
-    <button class="menu-button" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-navigation" data-menu-button>
-      <span class="menu-button__label">Menu</span><span class="menu-button__mark" aria-hidden="true"><i></i><i></i></span>
-    </button>
   </div>
   <div class="mobile-nav" id="site-navigation" data-mobile-nav hidden role="dialog" aria-modal="true" aria-label="Site navigation">
     <div class="mobile-nav__head">
       <Brand />
       <button type="button" class="mobile-nav__close" aria-label="Close navigation" data-menu-close><span aria-hidden="true">×</span></button>
     </div>
-    <p class="mobile-nav__eyebrow">Navigate MedGuard</p>
-    <nav aria-label="Mobile primary navigation">
-      <a href="/#why">Why MedGuard <i aria-hidden="true">↗</i></a>
-      <a href="/how-it-works" aria-current={current('/how-it-works') ? 'page' : undefined}>How it works <i aria-hidden="true">↗</i></a>
-      <a href="/pilot" aria-current={current('/pilot') ? 'page' : undefined}>Pilot brief <i aria-hidden="true">↗</i></a>
-      <a href="/safety" aria-current={current('/safety') ? 'page' : undefined}>Safety <i aria-hidden="true">↗</i></a>
-      <a href="/#download">Download Android <i aria-hidden="true">↗</i></a>
+    <nav class="mobile-nav__links" aria-label="Mobile primary navigation">
+      <a href="/how-it-works">How it works <span aria-hidden="true">→</span></a>
+      <a href="/#app">The app <span aria-hidden="true">→</span></a>
+      <a href="/pilot">Pilot brief <span aria-hidden="true">→</span></a>
+      <a href="/safety">Safety <span aria-hidden="true">→</span></a>
+      <a href="/#faq">FAQ <span aria-hidden="true">→</span></a>
+      <a href="/#download">Download Android <span aria-hidden="true">→</span></a>
     </nav>
     <div class="mobile-nav__actions">
-      <a class="button button--primary" href="/#waitlist">Join the prototype</a>
+      <a class="button button--bright" href="/#waitlist">Join the prototype <span class="button__arrow" aria-hidden="true">→</span></a>
       <a class="button button--outline" href="/#inquiry">Explore a pilot</a>
     </div>
     <p class="mobile-nav__boundary">Prototype · Awareness only · Not diagnosis</p>
   </div>
   <noscript>
     <nav class="noscript-nav" aria-label="Primary navigation without JavaScript">
-      <a href="/#why">Why MedGuard</a><a href="/how-it-works">How it works</a><a href="/pilot">Pilot brief</a><a href="/safety">Safety</a><a href="/#download">Download Android</a>
+      <a href="/how-it-works">How it works</a><a href="/#app">The app</a><a href="/pilot">Pilot brief</a><a href="/safety">Safety</a><a href="/#download">Download Android</a>
     </nav>
   </noscript>
 </header>
 
 <script>
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  if (header) {
+    const update = () => {
+      header.dataset.scrolled = window.scrollY > 24 ? 'true' : 'false';
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+  }
+
   const button = document.querySelector<HTMLButtonElement>('[data-menu-button]');
   const panel = document.querySelector<HTMLElement>('[data-mobile-nav]');
   const closeButton = document.querySelector<HTMLButtonElement>('[data-menu-close]');
@@ -87,22 +98,5 @@ const current = (href: string) => href.startsWith('/#') ? path === '/' : path ==
         first.focus();
       }
     });
-  }
-
-  const rail = document.querySelector<HTMLElement>('.site-rail[data-site-nav]');
-  if (rail) {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const links = [...rail.querySelectorAll<HTMLElement>('a')];
-    rail.addEventListener('pointermove', (event) => {
-      if (reduced.matches) return;
-      links.forEach((link) => {
-        const rect = link.getBoundingClientRect();
-        const distance = Math.abs(event.clientX - (rect.left + rect.width / 2));
-        const lift = Math.max(0, 1 - distance / 110) * -4;
-        link.style.transform = `translateY(${lift}px) scale(${1 + Math.max(0, -lift) * .008})`;
-      });
-    });
-    rail.addEventListener('pointerleave', () => links.forEach((link) => { link.style.transform = ''; }));
-    reduced.addEventListener('change', () => links.forEach((link) => { link.style.transform = ''; }));
   }
 </script>

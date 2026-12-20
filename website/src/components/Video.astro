@@ -1,0 +1,62 @@
+---
+interface Props {
+  src: string;
+  poster: string;
+  class?: string;
+  label?: string;
+}
+const { src, poster, class: className, label } = Astro.props;
+---
+<video
+  class:list={['media-video', className]}
+  muted
+  loop
+  playsinline
+  preload="none"
+  poster={poster}
+  data-video-el
+  data-src={src}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+  tabindex="-1"
+></video>
+
+<script>
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const small = matchMedia('(max-width: 699px)');
+  const device = navigator as Navigator & { connection?: { saveData?: boolean } };
+  const eligible = () => !reduced.matches && !small.matches && device.connection?.saveData !== true;
+  const videos = [...document.querySelectorAll<HTMLVideoElement>('[data-video-el]')];
+  if (videos.length) {
+    const load = (video: HTMLVideoElement) => {
+      const source = video.dataset.src;
+      if (!source || video.src) return;
+      video.src = source;
+      video.play().catch(() => { /* autoplay blocked: poster remains */ });
+    };
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const video = entry.target as HTMLVideoElement;
+        if (entry.isIntersecting) load(video);
+        else if (video.src) video.pause();
+      }
+    }, { rootMargin: '250px' });
+    const setup = () => {
+      for (const video of videos) {
+        if (eligible()) {
+          observer.observe(video);
+        } else {
+          observer.unobserve(video);
+          video.pause();
+          if (video.src) {
+            video.removeAttribute('src');
+            video.load();
+          }
+        }
+      }
+    };
+    setup();
+    reduced.addEventListener('change', setup);
+    small.addEventListener('change', setup);
+  }
+</script>

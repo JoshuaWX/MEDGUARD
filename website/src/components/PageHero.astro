@@ -1,10 +1,24 @@
 ---
-import OrbitField from './OrbitField.astro';
-
-interface Props { eyebrow: string; title: string; description: string; }
-const { eyebrow, title, description } = Astro.props;
+import ResponsiveImage from './ResponsiveImage.astro';
+interface Props {
+  eyebrow: string;
+  title: string;
+  description: string;
+  image?: string;
+  imageAlt?: string;
+}
+const { eyebrow, title, description, image, imageAlt = '' } = Astro.props;
 ---
-<header class="page-hero">
-  <OrbitField />
-  <div class="shell page-hero__content"><span class="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>
+<header class="page-hero panel">
+  {image && (
+    <div class="page-hero__media">
+      <ResponsiveImage slug={image} alt={imageAlt} sizes="100vw" loading="eager" width={1600} height={900} />
+    </div>
+  )}
+  <div class="page-hero__scrim" aria-hidden="true"></div>
+  <div class="shell page-hero__content">
+    <span class="eyebrow">{eyebrow}</span>
+    <h1>{title}</h1>
+    <p>{description}</p>
+  </div>
 </header>
