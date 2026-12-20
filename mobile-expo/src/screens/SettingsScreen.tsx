@@ -71,6 +71,8 @@ const SettingsScreen: React.FC = () => {
     backgroundPermissionStatus,
     backgroundPermissionCanAskAgain,
     requestPermission: requestLocationPermission,
+    refreshLocation,
+    startWatching,
     setLocationSharing,
     setBackgroundLocationEnabled,
   } = useLocationContext();
@@ -137,7 +139,13 @@ const SettingsScreen: React.FC = () => {
       await Linking.openSettings().catch(() => undefined);
       return;
     }
-    if (kind === 'location') await requestLocationPermission();
+    if (kind === 'location') {
+      const granted = await requestLocationPermission();
+      if (granted) {
+        await refreshLocation().catch(() => null);
+        await startWatching().catch(() => undefined);
+      }
+    }
     else await requestNotificationPermission();
   };
 

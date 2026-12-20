@@ -249,3 +249,12 @@ test('health feed degrades gracefully when publication provenance column is miss
   assert.match(feed, /42703/);
   assert.match(feed, /BASE_POST_COLUMNS/);
 });
+
+test('granting location permission from onboarding or Settings fetches the current position', () => {
+  const signUp2 = read('src/screens/SignUp2Screen.tsx');
+  const settings = read('src/screens/SettingsScreen.tsx');
+  assert.match(signUp2, /if \(locationGranted\)[\s\S]{0,160}refreshLocation\(\)/);
+  assert.match(signUp2, /startWatching\(\)/);
+  assert.match(settings, /if \(granted\)[\s\S]{0,160}refreshLocation\(\)/);
+  assert.match(settings, /startWatching\(\)/);
+});

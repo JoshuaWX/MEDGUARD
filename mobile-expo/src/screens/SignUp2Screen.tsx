@@ -70,7 +70,7 @@ const SignUp2Screen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { user } = useUser();
   const { completeOnboarding, loading } = useAuth();
-  const { requestPermission: requestLocationPermission } = useLocationContext();
+  const { requestPermission: requestLocationPermission, refreshLocation, startWatching } = useLocationContext();
   const { requestPermission: requestNotificationPermission } = useNotifications();
   const { t } = useI18n();
   const { isDark, colors } = useTheme();
@@ -87,7 +87,11 @@ const SignUp2Screen: React.FC = () => {
       // Location powers area alerts + nearby clinics; notifications (if opted
       // in) deliver outbreak alerts and check-in reminders. Failures are
       // non-blocking — the user can still grant them later from Settings.
-      await requestLocationPermission().catch(() => false);
+      const locationGranted = await requestLocationPermission().catch(() => false);
+      if (locationGranted) {
+        await refreshLocation().catch(() => null);
+        await startWatching().catch(() => undefined);
+      }
       if (notifications) {
         await requestNotificationPermission().catch(() => false);
       }
