@@ -32,9 +32,20 @@ import pdfplumber
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pandas as pd  # noqa: E402
 
-from config import DATA_DIR  # noqa: E402
+from config import DATA_DIR, normalize_state  # noqa: E402
 
 STAGING = DATA_DIR / "staging_lassa_national.csv"
+STATE_SHARES_CSV = DATA_DIR / "lassa_state_shares.csv"
+
+# "Of the 87% confirmed cases, Ondo reported 37%, Bauchi 24%, Taraba 11%,
+#  Edo 10% and Benue 5%."  (wording varies slightly across weeks/years)
+SHARE_CLAUSE_RE = re.compile(
+    r"Of the\s+\d+\s*%?\s*(?:\([^)]*\)\s*)?confirmed cases[,:]\s*(.*?)\.",
+    re.IGNORECASE | re.DOTALL,
+)
+SHARE_PAIR_RE = re.compile(
+    r"([A-Z][A-Za-z\-]+(?:\s+[A-Z][A-Za-z\-]+)?)\s*(?:reported)?\s*\(?(\d+(?:\.\d+)?)\s*%\)?"
+)
 
 # "Epi Week 30: 22nd - 28th July 2024"  /  "EpiWeek:302024"
 WEEK_RE = re.compile(r"Epi\s*Week[:\s]*?(\d{1,2})\b", re.IGNORECASE)
@@ -75,6 +86,41 @@ def _year_week(path: Path, text: str) -> tuple[int | None, int | None]:
         if cand:
             year = max(set(cand), key=cand.count)
     return year, week
+
+
+def parse_state_shares(text: str) -> dict[str, float]:
+    """Extract the current-year state share highlight from page 1, e.g.
+    'Of the 87% confirmed cases, Ondo reported 37%, Bauchi 24%, Taraba 11%,
+    Edo 10% and Benue 5%.' -> {'Ondo': 0.37, 'Bauchi': 0.24, ...}.
+
+    Returns {} when the sentence is absent or implausible. Shares are fractions
+    of the NATIONAL confirmed total (they sum to the highlighted % of cases, e.g.
+    0.87, not 1.0) — the pipeline distributes the residual separately.
+    """
+    flat = re.sub(r"\s+", " ", text or "")
+    clause = SHARE_CLAUSE_RE.search(flat)
+    if not clause:
+        return {}
+    shares: dict[str, float] = {}
+    for raw_name, pct in SHARE_PAIR_RE.findall(clause.group(1)):
+        state = normalize_state(raw_name)
+        if not state:
+            continue
+        value = float(pct) / 100.0
+        if 0 < value <= 1:
+            shares[state] = max(shares.get(state, 0.0), value)
+    total = sum(shares.values())
+    if len(shares) < 2 or not (0.2 <= total <= 1.02):
+        return {}
+    return shares
+
+
+def _page1_text(path: Path) -> str:
+    try:
+        with pdfplumber.open(path) as pdf:
+            return pdf.pages[0].extract_text() or ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def parse_pdf(path: Path) -> dict | None:
@@ -145,6 +191,26 @@ def ingest(target: str) -> pd.DataFrame:
     if df["repaired"].any():
         print(f"  note: {int(df['repaired'].sum())} week(s) had a cumulative dip (data revision)"
               " — clamped to 0 new cases.")
+
+    # Current-year state shares from the latest report's highlight sentence.
+    latest = df.dropna(subset=["confirmed_week"]).sort_values("date").iloc[-1]
+    src_name = str(latest.get("source_file", ""))
+    src_path = (p / src_name) if p.is_dir() else p
+    shares = parse_state_shares(_page1_text(src_path)) if src_name and src_path.exists() else {}
+    if shares:
+        share_df = pd.DataFrame(
+            sorted(shares.items(), key=lambda kv: kv[1], reverse=True),
+            columns=["state", "share"],
+        )
+        share_df["year"] = int(latest["year"])
+        share_df["epi_week"] = int(latest["epi_week"])
+        share_df["source_file"] = src_name
+        share_df.to_csv(STATE_SHARES_CSV, index=False)
+        pretty = ", ".join(f"{s} {v*100:.0f}%" for s, v in share_df[["state", "share"]].itertuples(index=False))
+        print(f"  state shares from {src_name} -> {STATE_SHARES_CSV} ({pretty})")
+    else:
+        print(f"  note: no state-share highlight parsed from {src_name or 'latest report'}; "
+              "keeping any existing state-share file.")
     return df
 
 

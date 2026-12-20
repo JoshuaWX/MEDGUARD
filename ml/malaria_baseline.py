@@ -108,17 +108,23 @@ def build_rows() -> list[dict]:
     lo, hi = min(vals), max(vals)
 
     now = datetime.now(timezone.utc)
-    month = now.month
-    period_start = (now + timedelta(days=28)).date().isoformat()
-    valid_until = (now + timedelta(days=35)).isoformat()
+    period_start_date = (now + timedelta(days=28)).date()
+    # Seasonal bump for the MIDPOINT of the 28-day forecast window, not today.
+    target_month = (now + timedelta(days=28 + 14)).month
+    period_start = period_start_date.isoformat()
+    valid_until = datetime.combine(
+        period_start_date + timedelta(days=28),
+        datetime.min.time(),
+        tzinfo=timezone.utc,
+    ).isoformat()
     src_label = ("Malaria Atlas Project (modelled Pf incidence)" if source == "map_pf"
                  else "Nigeria MIS survey (zone-level)")
-    model_version = "map_seasonal_v1" if source == "map_pf" else "dhs_seasonal_v1"
+    model_version = "map_seasonal_v2" if source == "map_pf" else "dhs_seasonal_v2"
 
     rows = []
     for state, value in baseline.items():
         floor = _floor_tier(value, lo, hi)
-        bump = (_NORTH_BUMP if _region(state) == "north" else _SOUTH_BUMP).get(month, 0)
+        bump = (_NORTH_BUMP if _region(state) == "north" else _SOUTH_BUMP).get(target_month, 0)
         level = _step(floor, bump)
         vmax = hi or 1.0
         score = round(min(1.0, (value / vmax) * 0.7 + (LEVELS.index(level) / 3) * 0.3), 3)
@@ -148,7 +154,8 @@ def main() -> None:
     dry_run = "--dry-run" in sys.argv
     rows = build_rows()
     src = rows[0]["model_version"] if rows else "?"
-    print(f"Malaria monthly risk ({len(rows)} states, month={datetime.now().month}, model={src}):")
+    target_month = (datetime.now(timezone.utc) + timedelta(days=42)).month
+    print(f"Malaria monthly risk ({len(rows)} states, target window month={target_month}, model={src}):")
     if dry_run:
         for r in sorted(rows, key=lambda x: -x["risk_score"])[:10]:
             print(f"  {r['state']:<12} {r['projected_risk_level']:<9} score={r['risk_score']}")

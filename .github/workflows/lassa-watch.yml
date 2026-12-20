@@ -1,0 +1,54 @@
+name: Daily forecast data watch
+
+# Free daily watcher for new NCDC Lassa sitreps.
+#   - If NCDC or ReliefWeb has a report newer than the latest published
+#     forecast cutoff -> runs the full weekly forecast pipeline (workflow_call).
+#   - If no newer report exists and the latest data is older than
+#     MAX_DATA_AGE_DAYS (default 14) -> fails the job so GitHub sends a
+#     failure notification (freshness alert). No paid server required.
+#
+# Secrets used: SUPABASE_SERVICE_ROLE_KEY, RELIEFWEB_APPNAME (optional fallback).
+
+on:
+  schedule:
+    - cron: "23 5 * * *" # daily 05:23 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lassa-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      new_data: ${{ steps.watch.outputs.new_data }}
+    env:
+      SUPABASE_URL: https://cddfhyxlhtmrrtduwlqd.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      RELIEFWEB_APPNAME: ${{ secrets.RELIEFWEB_APPNAME }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install watcher deps
+        working-directory: ml
+        run: pip install requests python-dotenv
+
+      - name: Check NCDC + ReliefWeb for a newer Lassa sitrep
+        id: watch
+        working-directory: ml
+        run: python -m ingest.watch_sources
+
+  forecast:
+    needs: check
+    if: needs.check.outputs.new_data == 'true'
+    uses: ./.github/workflows/lassa-forecast.yml
+    secrets: inherit

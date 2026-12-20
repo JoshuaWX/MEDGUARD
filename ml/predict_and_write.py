@@ -179,7 +179,65 @@ def _confidence() -> float:
     return 0.5
 
 
-def upsert(rows: list[dict]) -> None:
+def _rest_headers() -> dict[str, str]:
+    return {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": "application/json",
+    }
+
+
+def append_log(
+    rows: list[dict],
+    probability: float | None = None,
+    data_cutoff: str | None = None,
+) -> None:
+    """Append published rows to `forecast_log` for prospective evaluation.
+
+    Best-effort: a missing table or network error must never break publishing.
+    The log is append-only so every forecast version is preserved before its
+    outcome is known (unlike `risk_forecast`, which upserts in place).
+    """
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY or not rows:
+        return
+    logged = []
+    for r in rows:
+        logged.append({
+            "state": r["state"],
+            "disease": r["disease"],
+            "model_version": r["model_version"],
+            "forecast_period_start": r["forecast_period_start"],
+            "forecast_horizon_days": r["forecast_horizon_days"],
+            "projected_risk_level": r["projected_risk_level"],
+            "risk_score": r.get("risk_score"),
+            "probability": probability,
+            "confidence": r.get("confidence"),
+            "driver_factors": r.get("driver_factors", []),
+            "summary": r.get("summary"),
+            "generated_at": r["generated_at"],
+            "valid_until": r["valid_until"],
+            "data_cutoff": data_cutoff,
+        })
+    try:
+        resp = requests.post(
+            f"{SUPABASE_URL}/rest/v1/forecast_log",
+            headers={**_rest_headers(), "Prefer": "return=minimal"},
+            data=json.dumps(logged),
+            timeout=60,
+        )
+        if resp.status_code >= 300:
+            print(f"  ! forecast_log append skipped ({resp.status_code}: {resp.text[:200]})")
+        else:
+            print(f"Logged {len(logged)} rows -> forecast_log")
+    except Exception as exc:  # noqa: BLE001 - logging is best-effort
+        print(f"  ! forecast_log append failed ({exc})")
+
+
+def upsert(
+    rows: list[dict],
+    log_probability: float | None = None,
+    log_data_cutoff: str | None = None,
+) -> None:
     if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
         raise SystemExit("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — see ml/.env.example.")
     endpoint = f"{SUPABASE_URL}/rest/v1/risk_forecast"
@@ -187,9 +245,7 @@ def upsert(rows: list[dict]) -> None:
         endpoint,
         params={"on_conflict": "state,disease,forecast_period_start,model_version"},
         headers={
-            "apikey": SUPABASE_SERVICE_ROLE_KEY,
-            "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
-            "Content-Type": "application/json",
+            **_rest_headers(),
             "Prefer": "resolution=merge-duplicates,return=minimal",
         },
         data=json.dumps(rows),
@@ -198,6 +254,7 @@ def upsert(rows: list[dict]) -> None:
     if resp.status_code >= 300:
         raise SystemExit(f"Upsert failed ({resp.status_code}): {resp.text}")
     print(f"Upserted {len(rows)} forecast rows.")
+    append_log(rows, probability=log_probability, data_cutoff=log_data_cutoff)
 
 
 def main() -> None:

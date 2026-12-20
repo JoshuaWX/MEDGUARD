@@ -6,14 +6,16 @@ name: Weekly disease risk forecast
 #   - Malaria: per-state MAP incidence baseline + seasonal transmission risk
 #             (DHS zone fallback; data-limited, clearly labeled a risk indicator)
 #
-# SETUP (one-time): add a repository secret SUPABASE_SERVICE_ROLE_KEY
-#   (GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret).
-# Nothing else is secret — the project URL is public.
+# SETUP (one-time): repository secrets SUPABASE_SERVICE_ROLE_KEY and
+# RELIEFWEB_APPNAME (free approved ReliefWeb appname, used as fallback source).
+# The project URL is public. Called weekly by schedule, manually, or by the
+# daily watcher (lassa-watch.yml) when a newer NCDC sitrep appears.
 
 on:
   schedule:
     - cron: "17 6 * * 1" # Mondays 06:17 UTC (NCDC publishes weekly)
   workflow_dispatch: {} # allow manual runs from the Actions tab
+  workflow_call: {}     # allow the daily watcher to trigger this pipeline
 
 concurrency:
   group: lassa-forecast
@@ -22,12 +24,14 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ml
     env:
       SUPABASE_URL: https://cddfhyxlhtmrrtduwlqd.supabase.co
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      RELIEFWEB_APPNAME: ${{ secrets.RELIEFWEB_APPNAME }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,11 +43,16 @@ jobs:
         run: pip install -r requirements.txt
 
       # Cache the downloaded sitrep PDFs so only NEW weeks are fetched each run.
+      # GitHub caches are immutable: a static key (the old `lassa-pdfs-v1`) is
+      # written once and never updated, so use a per-run key + restore-keys to
+      # pick up the newest previous cache and save the refreshed one.
       - name: Restore sitrep cache
         uses: actions/cache@v4
         with:
           path: ml/data/lassa_pdfs
-          key: lassa-pdfs-v1
+          key: lassa-pdfs-${{ github.run_id }}
+          restore-keys: |
+            lassa-pdfs-
 
       - name: Guard — service key present
         run: |
@@ -58,13 +67,14 @@ jobs:
       - name: Parse sitreps -> national weekly series
         run: python -m ingest.ncdc_lassa_pdf data/lassa_pdfs/
 
-      - name: Build features (fresh endemic climate)
-        run: |
-          rm -f data/_endemic_weather.csv   # force up-to-date NASA POWER pull
-          python lassa_pipeline.py build
+      - name: Build features (auto-refreshes stale endemic climate)
+        run: python lassa_pipeline.py build
 
       - name: Train tier classifier
         run: python lassa_pipeline.py train
+
+      - name: Backtest report (rolling-origin, calibrated)
+        run: python lassa_pipeline.py backtest
 
       - name: Lassa — predict + write to risk_forecast
         run: python lassa_pipeline.py predict
@@ -80,6 +90,12 @@ jobs:
 
       - name: Malaria — per-state baseline + seasonal transmission risk
         run: python malaria_baseline.py predict
+
+      # Prospective evaluation: score logged forecasts whose 4-week outcome
+      # window has completed. Never fails the publish if the log is empty.
+      - name: Prospective scorecard (published forecasts vs actuals)
+        continue-on-error: true
+        run: python prospective_scorecard.py
 
       # After fresh forecasts land, push personal risk-tier RISES to opted-in
       # users (dispatch-risk-changes). Safe no-op until push tokens exist.

@@ -2,18 +2,38 @@
 
 Offline Python pipeline that projects disease risk per Nigerian **state** ~4 weeks ahead from
 climate. The live model is **Lassa fever** (`lassa_pipeline.py`) — a **risk-tier classifier**
-(normal / elevated / high) validated at AUC ~0.95 / ~87% accuracy on "will the next 4 weeks be an
-elevated period?". The trained model runs as a scheduled job that writes forecasts into the Supabase
-`risk_forecast` table; the `intel` edge function + the app's risk **map** read that table and
-surface it as a **risk projection**. (Malaria is data-limited — see `data/SOURCES.md`.)
+(normal / elevated / high) evaluated with leak-free rolling-origin validation (ROC-AUC ~0.92,
+PR-AUC ~0.93, Brier 0.095 vs 0.103 seasonal baseline, ~88% accuracy on 224 held-out weeks — see
+`models/metrics_lassa.json`; numbers refresh every run). The trained model runs as a scheduled job
+that writes forecasts into the Supabase `risk_forecast` table; the `intel` edge function + the
+app's risk **map** read that table and surface it as a **risk projection**. (Malaria is
+data-limited — see `data/SOURCES.md`.)
 
 ## Scheduling (Phase 3)
 
 `.github/workflows/lassa-forecast.yml` runs the whole chain **weekly** (Mondays) on GitHub Actions:
-download new NCDC sitreps → parse → build features (fresh climate) → retrain the tier classifier →
-`predict` (write rows). **One-time setup:** add a repo secret `SUPABASE_SERVICE_ROLE_KEY`
-(Settings → Secrets and variables → Actions). Trigger a manual run from the Actions tab to verify.
-pg_cron can't be used here — the model is Python, not Deno.
+download new NCDC sitreps → parse → build features (fresh climate) → retrain/select the tier model →
+backtest scorecard → `predict` (write rows). **One-time setup:** add a repo secret
+`SUPABASE_SERVICE_ROLE_KEY` (Settings → Secrets and variables → Actions). Trigger a manual run from
+the Actions tab to verify. pg_cron can't be used here — the model is Python, not Deno.
+
+> **Operational note (2026-12-20):** GitHub auto-disables scheduled workflows in inactive repos
+> (`disabled_inactivity`). The workflow was disabled and its sitrep cache key was static
+> (`lassa-pdfs-v1`), so caches never refreshed. Both are fixed; re-enable after merging to `main`
+> with `gh workflow enable "Weekly disease risk forecast"` and run once via
+> `gh workflow run "Weekly disease risk forecast"`. `predict` refuses to publish if the forecast
+> window anchored to the latest NCDC week has already passed.
+>
+> **Free daily automation (P0):**
+> - `.github/workflows/lassa-watch.yml` runs daily: `ml/ingest/watch_sources.py` checks NCDC and
+>   the ReliefWeb fallback (needs `RELIEFWEB_APPNAME`) for a report newer than the published
+>   cutoff. If newer → calls the forecast workflow (`workflow_call`); if no newer report and the
+>   data is older than `MAX_DATA_AGE_DAYS` (14) → fails the job so GitHub sends a freshness alert.
+> - `ml/ingest/download_lassa_reports.py` falls back to ReliefWeb PDFs when NCDC lags/blocks.
+> - Every `predict_and_write.upsert` appends rows to the service-role-only `forecast_log` table
+>   (migration `20261220230000_forecast_log.sql`). `ml/prospective_scorecard.py` scores completed
+>   logged forecasts against NCDC actuals — keep seasonal forecasts in Research Lab until at least
+>   12 completed weekly forecasts exist and prospective Brier beats the seasonal baseline.
 
 > **Safety stance (locked).** Output is a *risk projection from climate + season* — **never** an
 > outbreak confirmation and **never** a diagnosis. Official outbreaks remain NCDC/WHO-only. No
@@ -53,25 +73,39 @@ Lassa is the first disease with real, trainable labels. Because NCDC Lassa sitre
 pipeline that models nationally and **apportions** the result onto the endemic states.
 
 ```bash
-python -m ingest.download_lassa_reports        # 1. fetch sitrep PDFs -> data/lassa_pdfs/
-python -m ingest.ncdc_lassa_pdf data/lassa_pdfs/   # 2. -> data/staging_lassa_national.csv
-python lassa_pipeline.py build                 # 3. national target + endemic-states climate -> features_lassa.csv
-python lassa_pipeline.py train                 # 4. XGBoost vs seasonal baseline -> lassa_v1.joblib / metrics_lassa.json
+python -m ingest.download_lassa_reports        # 1. fetch sitrep PDFs -> data/lassa_pdfs/ (retries/backoff)
+python -m ingest.ncdc_lassa_pdf data/lassa_pdfs/   # 2. -> data/staging_lassa_national.csv + lassa_state_shares.csv
+python lassa_pipeline.py build                 # 3. target + fresh endemic climate (incl. soil moisture) -> features_lassa.csv
+python lassa_pipeline.py train                 # 4. walk-forward model selection -> lassa_v2.joblib / metrics_lassa.json
+python lassa_pipeline.py backtest              # 4b. rolling-origin scorecard + data/lassa_backtest_tier.csv
 python lassa_pipeline.py predict --dry-run     # 5. national projection apportioned to states (no write)
 python lassa_pipeline.py predict               # 5b. upsert into risk_forecast (disease='lassa'; needs .env + migration 029)
 ```
 
-Design specifics: the national target is paired with a **share-weighted average of the endemic
-states' climate** (Ondo/Edo/Bauchi/… in `config.LASSA_STATE_SHARES`), not a country-wide mean.
-Prediction assigns the national risk level to the big-share states and steps it down for smaller
-ones, so a rarely-affected state is never shown as "high". Endemic weather is cached in
-`data/_endemic_weather.csv` so re-builds don't re-hit NASA POWER. On the current 2020–2026 data
-(315 weekly rows) the **XGBoost tier classifier beats the seasonal-climatology baseline on
-walk-forward AUC (0.95 vs 0.87, ~87% accuracy)**, so the pipeline ships the model. The benchmark is
-kept live every run: if the baseline ever matches it, `train` refuses to save a model and ships the
-baseline instead — the pipeline never overclaims. See the walk-forward backtest (`lassa_pipeline.py
-backtest`) for the honest per-episode scorecard: it caught all four sustained surges in the held-out
-window (2022–2026) at 100% precision, with lead times up to 9 weeks.
+Design specifics (updated 2026-12-20 — see
+`docs/superpowers/plans/2026-12-20-seasonal-forecast-improvement.md`):
+
+- **Data**: national weekly confirmed cases from NCDC sitreps (auto-downloaded with retry/backoff),
+  paired with a **share-weighted average of the endemic states' climate**. Climate is refreshed
+  automatically from NASA POWER when the cache is stale or missing columns and includes
+  **soil wetness** (`GWETTOP`/`GWETROOT`), the top predictor in recent state-level Lassa studies,
+  plus climate **anomalies vs the same-week-of-year normal** (prior years only).
+- **Model selection**: every run compares **logistic regression**, **Platt-calibrated XGBoost** and
+  a **smoothed seasonal-climatology baseline** on rolling-origin (walk-forward) predictions. Each
+  fold recomputes the elevated/high thresholds from training rows only (no future leakage). The
+  winner is chosen by **Brier score** and must beat the baseline; otherwise the baseline ships and
+  no ML model is saved. On 2020–2026 data (336 trainable weeks) logistic regression wins
+  (Brier 0.095 vs 0.103 baseline; calibration ECE 0.087; P@0.5 96% / R@0.5 73%).
+- **Geography**: the latest NCDC report's page-1 highlight ("Ondo 37%, Bauchi 24%, …") is parsed
+  into current state shares; the residual is spread over the other historically-endemic states.
+  Big-share states carry the national level; smaller ones step down; `risk_score` is scaled by
+  share so a 1%-share state is never shown as equal to Ondo.
+- **Freshness & honesty**: the forecast window is anchored to the **data cutoff**
+  (`period_start = cutoff + 1 week`, `valid_until = cutoff + 5 weeks`), not wall-clock "now". If
+  the window has already passed, `predict` refuses to publish. `confidence` is calibration × skill
+  × freshness (max 0.85), not AUC. Summaries state the NCDC epi week the data is from.
+- **Not yet**: deep learning (LSTM/GRU) and state-specific models are deferred until machine-readable
+  state-level weekly labels exist (NCDC Table 3 is an image today).
 
 ## The honest bottleneck: labels
 
@@ -83,12 +117,14 @@ the exact schema and sourcing notes. Until a trustworthy labels file exists, `tr
 
 ## Design choices (grounded in comparable work)
 
-- **XGBoost** for the model — gradient-boosted trees are the workhorse for tabular climate
-  forecasting in the Nigerian Lassa/malaria literature and the EPIDEMIA (Ethiopia) lineage;
-  interpretable feature importances become the Brain's "driver factors".
-- **Lagged climate features** (`rain_lag_2w/4w/6w/8w`, rolling means) are the core predictive
-  mechanism — rain leads cases by weeks.
+- **Model choice by evidence, not fashion** — gradient-boosted trees and regularised logistic
+  regression are both evaluated on rolling-origin Brier; currently logistic ships because it
+  generalises slightly better on ~340 national weekly rows. Interpretable coefficients /
+  importances become the Brain's "driver factors". Deep learning is not justified at this data size
+  (see the 2026-12-20 plan for the research review).
+- **Lagged climate + soil moisture + anomalies** are the core predictive mechanism — rainfall,
+  temperature, humidity and soil wetness lead cases by weeks, and deviations from the seasonal
+  normal capture unusual seasons.
 - **Walk-forward / temporal validation, never a random split** — time-series leakage is the #1
-  failure mode. Every run is benchmarked against a **seasonal-climatology baseline** (per-state
-  mean by week-of-year); if XGBoost can't beat it, the baseline ships. A SARIMA baseline is a
-  natural future upgrade.
+  failure mode, so each fold recomputes thresholds from training rows only. Every run is benchmarked
+  against a **seasonal-climatology baseline**; if no model beats it on Brier, the baseline ships.
