@@ -1,0 +1,57 @@
+---
+import { faqItems } from '../../data/faq';
+---
+<section class="faq panel panel--light" id="faq" aria-labelledby="faq-title">
+  <div class="shell">
+    <header class="faq__head" data-reveal>
+      <span class="eyebrow">Before you join</span>
+      <h2 id="faq-title">Before you join</h2>
+    </header>
+    <div class="faq__list" data-faq>
+      {faqItems.map((item, index) => (
+        <article class:list={['faq__item', index === 0 && 'faq__item--open']} data-reveal>
+          <h3 class="faq__q">
+            <button
+              class="faq__trigger"
+              type="button"
+              id={`faq-trigger-${index}`}
+              aria-expanded={index === 0 ? 'true' : 'false'}
+              aria-controls={`faq-panel-${index}`}
+              data-faq-trigger
+            >
+              <span>{item.question}</span>
+              <span class="faq__icon" aria-hidden="true">+</span>
+            </button>
+          </h3>
+          <div class="faq__panel" id={`faq-panel-${index}`} role="region" aria-labelledby={`faq-trigger-${index}`} hidden={index !== 0}>
+            <p>{item.answer}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  const groups = [...document.querySelectorAll<HTMLElement>('[data-faq]')];
+  for (const group of groups) {
+    const items = [...group.querySelectorAll<HTMLElement>('.faq__item')];
+    items.forEach((item) => {
+      const trigger = item.querySelector<HTMLButtonElement>('[data-faq-trigger]');
+      const panel = item.querySelector<HTMLElement>('.faq__panel');
+      if (!trigger || !panel) return;
+      trigger.addEventListener('click', () => {
+        const wasOpen = trigger.getAttribute('aria-expanded') === 'true';
+        items.forEach((other) => {
+          const otherTrigger = other.querySelector<HTMLButtonElement>('[data-faq-trigger]');
+          const otherPanel = other.querySelector<HTMLElement>('.faq__panel');
+          if (!otherTrigger || !otherPanel) return;
+          const open = other === item && !wasOpen;
+          otherTrigger.setAttribute('aria-expanded', String(open));
+          otherPanel.hidden = !open;
+          other.classList.toggle('faq__item--open', open);
+        });
+      });
+    });
+  }
+</script>

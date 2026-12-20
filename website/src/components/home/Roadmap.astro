@@ -1,0 +1,66 @@
+---
+const columns = [
+  {
+    chip: 'Done', label: 'Implemented locally', title: 'Built locally',
+    items: ['2017 Kwara replay (historical)', 'Android training app', 'Versioned action guide', 'Deterministic urgency rules', 'Consented minimal handoff'],
+  },
+  {
+    chip: 'Now', label: 'Open prototype', title: 'Open prototype', now: true,
+    items: ['Android APK on Google Drive', 'Waitlist open for testers', 'Partner inquiries open'],
+  },
+  {
+    chip: 'Next', label: 'Required before live use', title: 'Pilot readiness',
+    items: ['15 discovery interviews', 'Clinical and public-health review', 'A qualified response partner', 'Verified response points', 'Privacy, safeguarding and failure ownership'],
+  },
+  {
+    chip: 'Later', label: 'Only after pathway evidence', title: 'Scale',
+    items: ['Field-selected SMS or USSD', 'Another reviewed disease pathway', 'Approved facility integrations'],
+  },
+];
+const measures = [
+  ['80% area understanding', 'At least eight in ten household participants identify whether the warning concerns their selected area.'],
+  ['80% source and action finding', 'At least eight in ten find the publisher, date, evidence type and current action without coaching.'],
+  ['100% danger-sign routing', 'Every scripted danger-sign case produces the reviewed urgent-care route; AI cannot override it.'],
+  ['100% operational trace', 'Every displayed destination has current verification and every training referral ends in acknowledgement or explicit failure.'],
+];
+---
+<section class="roadmap panel panel--deep" id="roadmap" aria-labelledby="roadmap-title">
+  <div class="shell">
+    <div class="roadmap__head" data-reveal>
+      <h2 id="roadmap-title">Built, tested,<br />next to pilot.</h2>
+      <p class="roadmap__lede">No live pilot yet. The prototype is open for testing.</p>
+    </div>
+    <div class="roadmap__progress" aria-hidden="true"><div class="roadmap__bar"></div></div>
+    <div class="roadmap__grid">
+      {columns.map((column, index) => (
+        <article class:list={['road-col', column.now && 'road-col--now']} data-reveal data-reveal-delay={String(index)}>
+          <span class="road__chip">{column.chip}</span>
+          <span class="road__label">{column.label}</span>
+          <h3 class="road__title">{column.title}</h3>
+          <ul class="road__list">
+            {column.items.map((item) => <li>{item}</li>)}
+          </ul>
+        </article>
+      ))}
+    </div>
+
+    <div class="roadmap__milestone" data-reveal>
+      <div>
+        <span class="eyebrow">Training acceptance</span>
+        <h3>The next milestone</h3>
+        <p>Prove the pathway in one Kwara community. Funding would support community research, independent content review, response-point verification, language adaptation and a measured training exercise before any live pilot.</p>
+        <p>Android works now. SMS and USSD stay off until a real pilot is ready.</p>
+        <div class="roadmap__actions">
+          <a class="button button--bright" href="#inquiry">Explore a pilot <span class="button__arrow" aria-hidden="true">→</span></a>
+          <a class="button button--outline" href="/pilot">Read the pilot brief</a>
+          <a class="button button--outline" href="#inquiry">Share a suggestion</a>
+        </div>
+      </div>
+      <ul class="milestone__grid">
+        {measures.map(([title, text]) => (
+          <li><strong>{title}</strong><span>{text}</span></li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>

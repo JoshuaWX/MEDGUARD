@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
+// The homepage is composed of section components; check every file that renders on it.
+const readHomepage = async () => {
+  const sectionDir = new URL('../src/components/home/', import.meta.url);
+  const sections = (await readdir(sectionDir)).filter((name) => name.endsWith('.astro')).sort();
+  const parts = await Promise.all([
+    read('../src/pages/index.astro'),
+    read('../src/components/ProductShowcase.astro'),
+    read('../src/components/PrototypeDownload.astro'),
+    ...sections.map((name) => read(`../src/components/home/${name}`)),
+  ]);
+  return parts.join('\n');
+};
+
 test('homepage explains the complete warning-to-care training pathway', async () => {
-  const homepage = `${await read('../src/pages/index.astro')}\n${await read('../src/components/ProductShowcase.astro')}`;
+  const homepage = await readHomepage();
   const required = [
     'Starting with cholera in Kwara',
     'From a health warning',
@@ -31,7 +44,7 @@ test('homepage explains the complete warning-to-care training pathway', async ()
 });
 
 test('homepage does not make prohibited unqualified claims', async () => {
-  const homepage = (await read('../src/pages/index.astro')).toLowerCase();
+  const homepage = (await readHomepage()).toLowerCase();
   const prohibited = [
     'predicts outbreaks',
     'best solution',

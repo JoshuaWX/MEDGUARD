@@ -16,30 +16,29 @@ mkdirSync(outDir, { recursive: true });
 
 /** slug -> source filename (photos) */
 const PHOTOS = {
-  'family-sofa': 'pexels-joseph-oti-nyametease-2148147873-29941469.jpg',
-  'mother-baby-warm': 'pexels-ayo-adams-988619507-20198649.jpg',
-  'mother-baby-laugh': 'pexels-gabby-k-7114420.jpg',
-  'mother-street': 'pexels-cardoso-lopes-lopes-2017574706-40592838.jpg',
-  'family-home': 'pexels-karola-g-7195041.jpg',
-  'chw-team': 'pexels-speakmediauganda-34185202.jpg',
-  'hands-pills': 'pexels-ninthgrid-2149521550-30678215.jpg',
-  'water-pills': 'pexels-polina-tankilevitch-3873170.jpg',
+  'clinic-weigh-baby': 'pexels-joseph-oti-nyametease-2148147873-29941469.jpg',
+  'mother-child-street': 'pexels-ayo-adams-988619507-20198649.jpg',
+  'family-sofa': 'pexels-gabby-k-7114420.jpg',
+  'mother-baby-bw': 'pexels-cardoso-lopes-lopes-2017574706-40592838.jpg',
+  'hand-pills-bottle': 'pexels-karola-g-7195041.jpg',
+  'nurse-child': 'pexels-speakmediauganda-34185202.jpg',
+  'pharmacy-chat': 'pexels-ninthgrid-2149521550-30678215.jpg',
+  'pills-hand': 'pexels-polina-tankilevitch-3873170.jpg',
   pharmacist: 'hosnysalah-doctor-8264060_1920.jpg',
   'doctor-patient': 'ninthgrid-BsboLMESZg8-unsplash.jpg',
-  'family-group': 'ninthgrid-aSur4FAk3dg-unsplash.jpg',
+  vaccination: 'ninthgrid-aSur4FAk3dg-unsplash.jpg',
   'rural-home': 'pexels-seyhmuskino-30253167.jpg',
-  'nurse-child': 'pexels-kampus-7551633.jpg',
-  'health-worker-iv': 'pexels-darina-belonogova-7208638.jpg',
-  'children-village': 'pexels-taiyesalawu-36450260.jpg',
-  'clinic-desk': 'pexels-mk_photoz-2149411980-33127835.jpg',
-  'clinic-pharmacy': 'pexels-mk_photoz-2149411980-33132346.jpg',
+  'pills-pass': 'pexels-kampus-7551633.jpg',
+  'water-pills': 'pexels-darina-belonogova-7208638.jpg',
+  'health-worker-iv': 'pexels-taiyesalawu-36450260.jpg',
+  'chw-team': 'pexels-mk_photoz-2149411980-33127835.jpg',
+  'bp-check': 'pexels-mk_photoz-2149411980-33132346.jpg',
   'hand-capsules': 'pexels-towfiqu-barbhuiya-3440682-10994728.jpg',
 };
 const PHOTO_WIDTHS = [640, 1024, 1600];
 
 /** slug -> { file, start, duration, maxWidth, crf } */
 const VIDEOS = {
-  'hero-family': { file: '4360-178617258_medium.mp4', start: 2, duration: 10, maxWidth: 1280, crf: 30 },
   'why-child': { file: '12245702_3840_2160_24fps.mp4', start: 1, duration: 9, maxWidth: 1280, crf: 30 },
   'step-handwash': { file: '855397-uhd_3840_2160_25fps.mp4', start: 1, duration: 8, maxWidth: 1280, crf: 30 },
   'step-pharmacy': { file: '135000-760679976_medium.mp4', start: 3, duration: 9, maxWidth: 1280, crf: 30 },

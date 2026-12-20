@@ -1,0 +1,29 @@
+---
+import Video from '../Video.astro';
+---
+<section class="hero panel" id="top" aria-labelledby="hero-title">
+  <div class="hero__media">
+    <Video src="/media/opt/why-child.mp4" poster="/media/opt/why-child.jpg" label="A child standing outside a home in a Nigerian community" />
+  </div>
+  <div class="hero__scrim" aria-hidden="true"></div>
+  <div class="shell hero__inner">
+    <div class="hero__grid">
+      <div class="hero__copy">
+        <span class="eyebrow hero__eyebrow">Starting with cholera in Kwara</span>
+        <h1 class="hero__title" id="hero-title">From a health warning<br /> <em>to the right care.</em></h1>
+        <p class="hero__lede">MedGuard closes the gap between an infectious-disease warning and appropriate care.</p>
+        <div class="hero__actions">
+          <a class="button button--bright" href="#waitlist">Join the prototype <span class="button__arrow" aria-hidden="true">→</span></a>
+          <a class="button button--ghost-light" href="#how-it-works">See how it works</a>
+        </div>
+        <p class="hero__boundary">Historical Android training prototype · Awareness only · Not diagnosis</p>
+      </div>
+      <ul class="hero__facts" aria-label="What the prototype covers">
+        <li><strong>2017</strong><span>WHO-documented Kwara cholera outbreak, replayed as a training scenario</span></li>
+        <li><strong>Android</strong><span>Working training prototype, available from Google Drive</span></li>
+        <li><strong>5 LGAs</strong><span>Exact warning scope — not a state-wide guess</span></li>
+      </ul>
+    </div>
+  </div>
+  <a class="hero__scroll" href="#why" aria-label="Continue to why MedGuard exists"><span aria-hidden="true">↓</span></a>
+</section>
