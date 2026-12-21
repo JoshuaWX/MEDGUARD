@@ -1,10 +1,10 @@
 ---
 const screens = [
-  { id: 'home', title: 'Today', text: 'Every reviewed update for your area, one tap to open.', image: '/prototype/home.webp', icon: 'phone' },
-  { id: 'news', title: 'Reviewed updates', text: 'Publisher, date, evidence type, scope, guide and expiry stay together.', image: '/prototype/news.webp', icon: 'doc' },
-  { id: 'outlook', title: 'Historical replay', text: 'The 2017 Kwara warning is visibly historical and names only the five affected LGAs.', image: '/prototype/outlook.webp', icon: 'clock' },
-  { id: 'signals', title: 'Urgency check', text: 'Danger signs are checked with fixed rules; AI cannot lower the result.', image: '/prototype/signals.webp', icon: 'shield' },
-  { id: 'care', title: 'Care and consent', text: 'Verified response points stay separate from generic map listings. A referral shares only the approved minimum.', image: '/prototype/care.webp', icon: 'heart' },
+  { id: 'home', title: 'Home', text: 'What is happening in my area, and what can I do today.', image: '/media/app/app-home.png', icon: 'phone' },
+  { id: 'updates', title: 'Updates', text: 'The 2017 Kwara replay with its source, its exact LGAs and what to do.', image: '/media/app/app-updates.png', icon: 'doc' },
+  { id: 'area', title: 'Choose an area', text: 'Pick a state and an LGA. The app checks only the area named in the source.', image: '/media/app/app-area.png', icon: 'clock' },
+  { id: 'care', title: 'Care check', text: 'Simple questions about symptoms, checked with fixed rules.', image: '/media/app/app-care.png', icon: 'shield' },
+  { id: 'result', title: 'Result and referral', text: 'A clear next step and a checked place, with a consent box before anything is sent.', image: '/media/app/app-response.png', icon: 'heart' },
 ];
 const icons: Record<string, string> = {
   phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>',
@@ -16,11 +16,12 @@ const icons: Record<string, string> = {
 ---
 <section class="appshow panel panel--light" id="app" aria-labelledby="app-title">
   <div class="shell">
+    <span id="prototype" aria-hidden="true"></span>
     <div class="appshow__grid">
       <div class="appshow__copy" data-reveal>
-        <span class="eyebrow">The MedGuard app</span>
-        <h2 id="app-title">The MedGuard app</h2>
-        <p>Your warning, your area, your next step — in one place. Here’s a first look at what the Android training prototype contains.</p>
+        <span class="eyebrow">The app</span>
+        <h2 id="app-title">Inside the training app</h2>
+        <p>These are real screens from the Android training build, set to Kwara. Tap a screen to see what each part does.</p>
         <div class="appshow__tabs" role="tablist" aria-label="MedGuard app screens" aria-orientation="vertical" data-app-tabs>
           {screens.map((screen, index) => (
             <button
@@ -44,10 +45,9 @@ const icons: Record<string, string> = {
           ))}
         </div>
         <div class="appshow__note">
-          <span id="prototype"></span>
           <a class="button button--dark" href="#download">See the training prototype <span class="button__arrow" aria-hidden="true">→</span></a>
         </div>
-        <p class="timeline__disclaimer">Synthetic interface renders — no real people, locations, health data or device identifiers. The installed training build is the source of truth.</p>
+        <p class="timeline__disclaimer">Real screens from the Android training build. The 2017 Kwara data is a historical training replay. No real patient data is shown.</p>
       </div>
       <div class="appshow__stage" data-reveal>
         <div class="phone">
@@ -56,9 +56,9 @@ const icons: Record<string, string> = {
               <img
                 class={index === 0 ? 'is-active' : undefined}
                 src={screen.image}
-                alt={`Synthetic MedGuard prototype screen: ${screen.title}`}
-                width="800"
-                height="1440"
+                alt={`MedGuard app screen: ${screen.title}`}
+                width="822"
+                height="1784"
                 loading={index === 0 ? 'eager' : 'lazy'}
                 decoding="async"
                 data-app-img={index}

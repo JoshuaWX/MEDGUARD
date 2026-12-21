@@ -4,34 +4,34 @@ import ResponsiveImage from '../ResponsiveImage.astro';
 
 const steps = [
   {
-    n: '01', title: 'Reviewed warning', icon: 'pill',
-    copy: 'A warning cannot publish without accountable review, an action guide, an exact scope and an expiry.',
+    n: '01', title: 'A checked warning', icon: 'pill',
+    copy: 'A warning can only go out after a reviewer checks it. It must name its source, the exact area it covers, what to do and when it expires.',
     media: 'photo', slug: 'chw-team', alt: 'Community health workers meeting with residents in a village',
   },
   {
-    n: '02', title: 'Exact area relevance', icon: 'pin',
-    copy: 'MedGuard distinguishes a named LGA from a state-level notice and never turns missing information into “safe.”',
-    media: 'screen', slug: 'outlook', alt: 'Synthetic MedGuard screen showing the historical Kwara training replay',
+    n: '02', title: 'Your area, checked', icon: 'pin',
+    copy: 'You pick your state and LGA. MedGuard tells you if the warning covers your area. If there is no warning, it says so plainly and never calls your area safe.',
+    media: 'screen', src: '/media/app/app-updates.png', alt: 'MedGuard app screen showing the selected area and the historical Kwara training replay',
   },
   {
-    n: '03', title: 'Versioned action guide', icon: 'book',
-    copy: 'The current guide carries reviewed prevention, immediate-care, danger-sign and escalation steps together with the warning.',
+    n: '03', title: 'What to do now', icon: 'book',
+    copy: 'Every warning comes with a current guide: how to prevent illness, what to do right away, the danger signs and when to get help.',
     media: 'video', src: '/media/opt/step-handwash.mp4', poster: '/media/opt/step-handwash.jpg', alt: 'Hands being washed thoroughly with soap and water',
   },
   {
-    n: '04', title: 'Deterministic urgency check', icon: 'shield',
-    copy: 'Fixed rules return normal monitoring, same-day care, urgent care or emergency help. AI can explain but cannot lower the result.',
-    media: 'screen', slug: 'signals', alt: 'Synthetic MedGuard screen showing the structured urgency check',
+    n: '04', title: 'How urgent it is', icon: 'shield',
+    copy: 'Four simple questions about symptoms lead to one answer: keep watching, see a doctor today, go to urgent care or get emergency help. The rules are fixed. AI can explain the result but cannot lower it.',
+    media: 'screen', src: '/media/app/app-care-step2.png', alt: 'MedGuard app care check asking whether the person can keep fluids down',
   },
   {
-    n: '05', title: 'Verified response point', icon: 'check',
-    copy: 'A response point appears as prepared only while a partner has confirmed the relevant service and availability. Generic map results stay unverified.',
+    n: '05', title: 'A place you can trust', icon: 'check',
+    copy: 'MedGuard only marks a clinic or pharmacy as ready when a partner has confirmed it can help right now. Other places on the map are shown as unverified.',
     media: 'video', src: '/media/opt/step-pharmacy.mp4', poster: '/media/opt/step-pharmacy.jpg', alt: 'A pharmacy cross illuminated at night',
   },
   {
-    n: '06', title: 'Consented handoff', icon: 'hand',
-    copy: 'A verified account may consent to a minimal, expiring care handoff. It becomes useful only when the receiving response point acknowledges it.',
-    media: 'video', src: '/media/opt/step-doctor.mp4', poster: '/media/opt/step-doctor.jpg', alt: 'A clinician examining a child with a stethoscope',
+    n: '06', title: 'Sharing only what you agree to', icon: 'hand',
+    copy: 'You choose whether to send your answers to the clinic. Only the details needed for care are shared, and the clinic must confirm it received them.',
+    media: 'screen', src: '/media/app/app-response.png', alt: 'MedGuard app result screen with a verified response point and a consent box',
   },
 ];
 const icons: Record<string, string> = {
@@ -46,9 +46,9 @@ const icons: Record<string, string> = {
 <section class="steps panel panel--light" id="how-it-works" aria-labelledby="steps-title">
   <div class="shell">
     <header class="steps__head" data-reveal>
-      <span class="eyebrow">One accountable pathway</span>
-      <h2 id="steps-title">How MedGuard works</h2>
-      <p>Six steps carry a reviewed warning from publication to a consented handoff — starting with a historical 2017 Kwara cholera replay.</p>
+      <span class="eyebrow">How MedGuard works</span>
+      <h2 id="steps-title">From warning to care, in six steps</h2>
+      <p>Each step has a clear job. The first one uses the 2017 Kwara cholera report as a training replay.</p>
     </header>
     <div class="steps__stack">
       {steps.map((step, index) => (
@@ -68,14 +68,46 @@ const icons: Record<string, string> = {
           <div class:list={['step-card__media', step.media === 'screen' && 'step-card__media--screen']}>
             {step.media === 'photo' && <ResponsiveImage slug={step.slug!} alt={step.alt} sizes="(max-width: 960px) 100vw, 42vw" />}
             {step.media === 'video' && <Video src={step.src!} poster={step.poster!} label={step.alt} />}
-            {step.media === 'screen' && <img src={`/prototype/${step.slug}.webp`} alt={step.alt} width="800" height="1440" loading="lazy" decoding="async" />}
+            {step.media === 'screen' && <img src={step.src!} alt={step.alt} width="822" height="1784" loading="lazy" decoding="async" />}
           </div>
         </article>
       ))}
     </div>
     <div class="steps__foot">
-      <a class="button button--primary" href="/how-it-works">Explore the full approach <span class="button__arrow" aria-hidden="true">→</span></a>
+      <a class="button button--primary" href="/how-it-works">Read the full approach <span class="button__arrow" aria-hidden="true">→</span></a>
       <a class="button button--outline" href="#download">See the training prototype</a>
     </div>
   </div>
 </section>
+
+<script>
+  // As the next card slides up over a stuck card, the card underneath settles back slightly.
+  const cards = [...document.querySelectorAll<HTMLElement>('.step-card')];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  if (cards.length > 1 && !reduced.matches) {
+    let queued = false;
+    const update = () => {
+      if (innerWidth <= 960) {
+        cards.forEach((card) => card.style.removeProperty('--s'));
+        return;
+      }
+      cards.forEach((card, index) => {
+        const next = cards[index + 1];
+        if (!next) { card.style.removeProperty('--s'); return; }
+        const rect = card.getBoundingClientRect();
+        const nextTop = next.getBoundingClientRect().top;
+        // 0 while the next card is still below the fold, 1 once the next card has fully covered this one.
+        const covered = Math.min(1, Math.max(0, (rect.height - (nextTop - rect.top)) / rect.height));
+        card.style.setProperty('--s', (1 - 0.04 * covered).toFixed(4));
+      });
+    };
+    const onScroll = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; update(); });
+    };
+    update();
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+  }
+</script>

@@ -10,8 +10,8 @@ import InquiryForm from '../InquiryForm.astro';
       <div class="signup__media" data-reveal>
         <ResponsiveImage slug="mother-child-street" alt="A mother and child walking together along a street" sizes="(max-width: 960px) 100vw, 38vw" />
         <div class="signup__media-copy">
-          <h2>Test MedGuard with us.</h2>
-          <p>Prototype invitations and testing updates — no health questionnaire, no marketing tracker.</p>
+          <h2>Try MedGuard and tell us what you think.</h2>
+          <p>We will email you when test builds and updates are ready. We do not ask for health details and we do not use marketing trackers.</p>
         </div>
       </div>
       <div class="signup__card" data-reveal>
@@ -21,12 +21,12 @@ import InquiryForm from '../InquiryForm.astro';
         </div>
         <div class="signup-panel" id="signup-panel-waitlist" role="tabpanel" aria-labelledby="signup-tab-waitlist" data-signup-panel="0">
           <h3>Join the prototype waitlist</h3>
-          <p>Join the early-access list for prototype invitations and testing updates. No health questionnaire. No marketing tracker.</p>
+          <p>Get an email when a new test build is ready and when testing starts. No health questions. No marketing trackers.</p>
           <WaitlistForm />
         </div>
         <div class="signup-panel" id="signup-panel-inquiry" role="tabpanel" aria-labelledby="signup-tab-inquiry" data-signup-panel="1" hidden>
-          <h3>Explore a pilot or share a suggestion</h3>
-          <p>Tell us about a Kwara community, clinical review, response service, or research contribution. Please do not include symptoms, diagnoses, medical records, or anyone else’s personal information.</p>
+          <h3>Ask about a pilot or share an idea</h3>
+          <p>Tell us about a Kwara community, a clinical review, a response service or a research idea. Please do not include symptoms, diagnoses, medical records or anyone else’s personal details.</p>
           <InquiryForm />
         </div>
       </div>
@@ -67,5 +67,16 @@ import InquiryForm from '../InquiryForm.astro';
     document.querySelectorAll<HTMLElement>('[data-inquiry-topic]').forEach((trigger) => {
       trigger.addEventListener('click', () => select(1));
     });
+
+    // If someone used the top subscribe strip, carry their email into the waitlist form.
+    try {
+      const saved = sessionStorage.getItem('medguard:subscribe-email');
+      const emailInput = document.querySelector<HTMLInputElement>('#waitlist-email');
+      if (saved && emailInput && !emailInput.value) {
+        emailInput.value = saved;
+        select(0);
+        sessionStorage.removeItem('medguard:subscribe-email');
+      }
+    } catch { /* storage unavailable */ }
   }
 </script>

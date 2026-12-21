@@ -1,15 +1,15 @@
 ---
 const cards = [
-  { title: 'Not a diagnosis', text: 'MedGuard cannot diagnose illness, prescribe treatment or replace a clinician.' },
-  { title: 'No warning is not “safe”', text: 'Missing or expired information cannot establish that disease is absent.' },
-  { title: 'Emergencies need immediate care', text: 'For a life-threatening emergency in Nigeria, call 112 and seek urgent medical help.' },
+  { title: 'It does not diagnose', text: 'MedGuard cannot tell you what illness someone has, prescribe medicine or replace a doctor or nurse.' },
+  { title: 'No warning does not mean safe', text: 'If there is no warning, or a warning has expired, that does not mean illness is absent.' },
+  { title: 'Emergencies need help now', text: 'In Nigeria, call 112 for a life-threatening emergency and get medical help straight away.' },
 ];
 ---
 <section class="section panel panel--mist" id="safety" aria-labelledby="safety-title">
   <div class="shell">
     <div class="safety__head" data-reveal>
-      <span class="eyebrow">Safety is part of the interface</span>
-      <h2 id="safety-title">Awareness has boundaries.</h2>
+      <span class="eyebrow">Safety</span>
+      <h2 id="safety-title">What MedGuard will not do</h2>
     </div>
     <div class="safety__grid">
       {cards.map((card, index) => (
@@ -22,6 +22,6 @@ const cards = [
         </article>
       ))}
     </div>
-    <a class="button button--soft" href="/safety">Read the safety approach <span class="button__arrow" aria-hidden="true">→</span></a>
+    <a class="button button--soft" href="/safety">Read how we handle safety <span class="button__arrow" aria-hidden="true">→</span></a>
   </div>
 </section>

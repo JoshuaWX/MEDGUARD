@@ -1,23 +1,24 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
 const stages = [
-  { title: 'Warning published', chip: 'Historical replay', text: 'WHO’s documented 2017 Kwara cholera outbreak is loaded as a dated historical warning that names only the five affected LGAs.', slug: 'nurse-child', alt: 'A nurse attending to a child in a clinic' },
-  { title: 'Area checked', chip: 'Exact scope', text: 'A household selects its LGA and sees whether the warning applies — without turning missing information into “safe.”', slug: 'rural-home', alt: 'A mother and child outside a rural home' },
-  { title: 'Guide read', chip: 'Current version', text: 'The reviewed action guide keeps prevention, immediate-care and escalation steps together with the warning and its expiry.', slug: 'mother-baby-bw', alt: 'A mother laughing with her baby' },
-  { title: 'Danger signs checked', chip: 'Fixed rules', text: 'The structured check routes danger signs to urgent care and explains that symptoms can have several causes. AI cannot lower the result.', slug: 'water-pills', alt: 'A person holding a glass of water and medication' },
-  { title: 'Response point chosen', chip: 'Verified capability', text: 'A prepared place is shown separately from generic map listings — and stays listed only while its capability is confirmed.', slug: 'pharmacist', alt: 'A pharmacist in a pharmacy' },
-  { title: 'Referral acknowledged', chip: 'Synthetic training acknowledgement', text: 'A minimal, consented training referral is sent and acknowledged by the synthetic response point. No real partner or patient is involved.', slug: 'doctor-patient', alt: 'A clinician talking with a patient at a desk' },
+  { title: 'Warning loaded', chip: 'Historical replay', text: 'The app loads the 2017 Kwara cholera report from WHO as a dated training warning. It names the five LGAs in the report: Asa, Ilorin East, Ilorin South, Ilorin West and Moro.', slug: 'nurse-child', alt: 'A nurse attending to a child in a clinic' },
+  { title: 'Area checked', chip: 'Exact area', text: 'A household picks its LGA and sees whether the warning covers it. If a place is not named, the app says it does not know. It never says the area is safe.', slug: 'rural-home', alt: 'A mother and child outside a rural home' },
+  { title: 'Guide read', chip: 'Current guide', text: 'The guide sits with the warning. It lists prevention steps, what to do now, danger signs and when to seek care, with the source and the expiry date.', slug: 'mother-baby-bw', alt: 'A mother laughing with her baby' },
+  { title: 'Danger signs checked', chip: 'Fixed rules', text: 'Four questions about the person’s symptoms lead to a clear urgency level. The app also explains that these symptoms can have other causes.', slug: 'water-pills', alt: 'A person holding a glass of water and medication' },
+  { title: 'Place of care chosen', chip: 'Checked service', text: 'The app shows places whose cholera service has been confirmed. Other nearby clinics or pharmacies stay listed as unverified.', slug: 'pharmacist', alt: 'A pharmacist in a pharmacy' },
+  { title: 'Referral acknowledged', chip: 'Training response point', text: 'With consent, a short referral goes to the training response point and is marked as received. The response point is simulated for training. No real patient or clinic is involved.', slug: 'doctor-patient', alt: 'A clinician talking with a patient at a desk' },
 ];
+const stagesData = JSON.stringify(stages.map(({ title, chip, text }) => ({ title, chip, text })));
 ---
 <section class="timeline panel panel--mist" id="replay" aria-labelledby="timeline-title">
   <div class="shell">
     <header class="timeline__head" data-reveal>
-      <span class="eyebrow">One warning, end to end</span>
-      <h2 id="timeline-title">One warning, end to end.</h2>
-      <p>Follow the historical 2017 Kwara replay — the same path a household would take.</p>
+      <span class="eyebrow">The 2017 Kwara replay</span>
+      <h2 id="timeline-title">One warning, from start to finish</h2>
+      <p>Follow the 2017 Kwara cholera warning through the app, step by step. This is a training replay, not a live alert.</p>
     </header>
 
-    <div class="timeline__layout" data-timeline>
+    <div class="timeline__layout" data-timeline data-stages={stagesData}>
       <div class="timeline__stages" role="tablist" aria-label="Replay stages" aria-orientation="vertical">
         {stages.map((stage, index) => (
           <button
@@ -64,7 +65,7 @@ const stages = [
     </div>
 
     <div class="timeline__mobile">
-      {stages.map((stage, index) => (
+      {stages.map((stage) => (
         <article class="timeline__mcard" data-reveal>
           <div class="timeline__card-media" aria-hidden="true">
             <ResponsiveImage slug={stage.slug} alt="" sizes="(max-width: 960px) 100vw, 50vw" />
@@ -78,21 +79,14 @@ const stages = [
         </article>
       ))}
     </div>
-    <p class="timeline__disclaimer">Historical 2017 training replay. The acknowledgement comes from a synthetic training response point, not a real partner.</p>
+    <p class="timeline__disclaimer">This is a historical training replay from 2017. The response point is simulated for training and is not a real partner.</p>
   </div>
 </section>
 
 <script>
   const timeline = document.querySelector<HTMLElement>('[data-timeline]');
   if (timeline) {
-    const stages = [
-      { title: 'Warning published', chip: 'Historical replay', text: 'WHO’s documented 2017 Kwara cholera outbreak is loaded as a dated historical warning that names only the five affected LGAs.' },
-      { title: 'Area checked', chip: 'Exact scope', text: 'A household selects its LGA and sees whether the warning applies — without turning missing information into “safe.”' },
-      { title: 'Guide read', chip: 'Current version', text: 'The reviewed action guide keeps prevention, immediate-care and escalation steps together with the warning and its expiry.' },
-      { title: 'Danger signs checked', chip: 'Fixed rules', text: 'The structured check routes danger signs to urgent care and explains that symptoms can have several causes. AI cannot lower the result.' },
-      { title: 'Response point chosen', chip: 'Verified capability', text: 'A prepared place is shown separately from generic map listings — and stays listed only while its capability is confirmed.' },
-      { title: 'Referral acknowledged', chip: 'Synthetic training acknowledgement', text: 'A minimal, consented training referral is sent and acknowledged by the synthetic response point. No real partner or patient is involved.' },
-    ];
+    const stages = JSON.parse(timeline.dataset.stages ?? '[]') as { title: string; chip: string; text: string }[];
     const tabs = [...timeline.querySelectorAll<HTMLButtonElement>('.timeline__stage-btn')];
     const images = [...timeline.querySelectorAll<HTMLImageElement>('[data-stage-img]')];
     const chip = timeline.querySelector<HTMLElement>('[data-stage-chip]');

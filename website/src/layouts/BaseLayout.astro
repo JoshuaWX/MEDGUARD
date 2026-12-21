@@ -18,12 +18,12 @@ const {
   canonicalPath = Astro.url.pathname,
   ogImage = '/media/opt/why-child.jpg',
   jsonLd = [],
-  headerOverlay = false,
+  headerOverlay = true,
 } = Astro.props;
 const site = Astro.site ?? new URL('https://medguardng.me');
 const canonical = new URL(canonicalPath, site);
 const apiBase = import.meta.env.PUBLIC_SUPABASE_URL || 'https://cddfhyxlhtmrrtduwlqd.supabase.co';
-const pageTitle = title.includes('MedGuard') ? title : `${title} · MedGuard`;
+const pageTitle = title.includes('MedGuard') ? title : `${title} | MedGuard`;
 const ogImageUrl = new URL(ogImage, site);
 const organization = {
   '@context': 'https://schema.org',
@@ -33,7 +33,7 @@ const organization = {
   logo: 'https://medguardng.me/brand/medguard-splash.png',
   email: 'medguardng@gmail.com',
   areaServed: 'NG',
-  description: 'A Nigeria-first training prototype connecting reviewed infectious-disease warnings to local guidance, non-diagnostic urgency checks, verified response points and consented referrals.',
+  description: 'MedGuard is a health app being built in Nigeria. It turns a reviewed warning about an infectious disease into clear steps for your area, a simple care check and a referral you choose to send. The current build is a 2017 Kwara cholera training prototype.',
 };
 const website = {
   '@context': 'https://schema.org',
@@ -49,7 +49,7 @@ const structuredData = {
   operatingSystem: 'Android',
   downloadUrl: 'https://drive.google.com/drive/folders/1_7eQvcWuw3TwA6MQvGofCgl22solBN65',
   url: 'https://medguardng.me',
-  description: 'A Nigeria-first training prototype that connects reviewed infectious-disease warnings to local guidance, safe urgency checks, verified care, and consented referrals.',
+  description: 'A health app being built in Nigeria. It turns a reviewed warning into clear steps for your area, a simple care check and a referral you choose to send.',
 };
 const allJsonLd = [organization, website, structuredData, ...jsonLd];
 ---

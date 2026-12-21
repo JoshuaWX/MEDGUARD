@@ -4,6 +4,19 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const current = (href: string) => path === href;
 ---
 <header class="site-header" data-site-header>
+  <div class="subscribe-bar" data-subscribe-bar>
+    <div class="subscribe-bar__inner">
+      <p class="subscribe-bar__line">
+        <span class="subscribe-bar__dot" aria-hidden="true"></span>
+        <span data-subscribe-rotate>Pilot news, in your inbox.</span>
+      </p>
+      <form class="subscribe-form" data-subscribe-form novalidate>
+        <label class="sr-only" for="subscribe-email">Email address</label>
+        <input id="subscribe-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="Your email" required />
+        <button type="submit">Subscribe</button>
+      </form>
+    </div>
+  </div>
   <div class="site-header__inner">
     <div class="site-rail" data-site-nav>
       <Brand />
@@ -40,7 +53,7 @@ const current = (href: string) => path === href;
       <a class="button button--bright" href="/#waitlist">Join the prototype <span class="button__arrow" aria-hidden="true">→</span></a>
       <a class="button button--outline" href="/#inquiry">Explore a pilot</a>
     </div>
-    <p class="mobile-nav__boundary">Prototype · Awareness only · Not diagnosis</p>
+    <p class="mobile-nav__boundary">Training prototype. Awareness only. Not diagnosis.</p>
   </div>
   <noscript>
     <nav class="noscript-nav" aria-label="Primary navigation without JavaScript">
@@ -51,12 +64,64 @@ const current = (href: string) => path === href;
 
 <script>
   const header = document.querySelector<HTMLElement>('[data-site-header]');
+  const rail = document.querySelector<HTMLElement>('.site-rail');
   if (header) {
     const update = () => {
       header.dataset.scrolled = window.scrollY > 24 ? 'true' : 'false';
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
+    if (rail) {
+      rail.addEventListener('pointermove', (event) => {
+        const rect = rail.getBoundingClientRect();
+        rail.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+        rail.style.setProperty('--my', `${event.clientY - rect.top}px`);
+      });
+    }
+  }
+
+  // Subscribe strip: the short line changes slowly, and the email is handed to the waitlist form.
+  const subscribeForm = document.querySelector<HTMLFormElement>('[data-subscribe-form]');
+  const rotateLine = document.querySelector<HTMLElement>('[data-subscribe-rotate]');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  if (rotateLine && !reducedMotion.matches) {
+    const lines = [
+      'Pilot news, in your inbox.',
+      'Testing updates, nothing else.',
+      'One email when there is real news.',
+    ];
+    let lineIndex = 0;
+    window.setInterval(() => {
+      lineIndex = (lineIndex + 1) % lines.length;
+      rotateLine.classList.add('is-switching');
+      window.setTimeout(() => {
+        rotateLine.textContent = lines[lineIndex];
+        rotateLine.classList.remove('is-switching');
+      }, 260);
+    }, 3800);
+  }
+  if (subscribeForm) {
+    subscribeForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!subscribeForm.reportValidity()) return;
+      const email = new FormData(subscribeForm).get('email');
+      if (typeof email !== 'string' || !email.trim()) return;
+      try { sessionStorage.setItem('medguard:subscribe-email', email.trim()); } catch { /* private mode: just continue */ }
+      const waitlistEmail = document.querySelector<HTMLInputElement>('#waitlist-email');
+      if (waitlistEmail) {
+        waitlistEmail.value = email.trim();
+        const consent = document.querySelector<HTMLInputElement>('#waitlist-consent');
+        const panel = document.querySelector<HTMLElement>('[data-signup-panel="0"]');
+        if (panel && panel.hidden) {
+          document.querySelector<HTMLButtonElement>('[data-signup-tab="0"]')?.click();
+        }
+        document.querySelector('#waitlist')?.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+        (consent ?? waitlistEmail).focus({ preventScroll: true });
+        subscribeForm.reset();
+      } else {
+        window.location.href = '/#waitlist';
+      }
+    });
   }
 
   const button = document.querySelector<HTMLButtonElement>('[data-menu-button]');

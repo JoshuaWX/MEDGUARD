@@ -1,34 +1,34 @@
 ---
 const columns = [
   {
-    chip: 'Done', label: 'Implemented locally', title: 'Built locally',
-    items: ['2017 Kwara replay (historical)', 'Android training app', 'Versioned action guide', 'Deterministic urgency rules', 'Consented minimal handoff'],
+    chip: 'Done', label: 'Implemented locally', title: 'Built so far',
+    items: ['2017 Kwara replay (historical training)', 'Android training app', 'Action guide with a version and expiry date', 'Fixed urgency rules for cholera', 'Consent step for a short referral'],
   },
   {
-    chip: 'Now', label: 'Open prototype', title: 'Open prototype', now: true,
-    items: ['Android APK on Google Drive', 'Waitlist open for testers', 'Partner inquiries open'],
+    chip: 'Now', label: 'Open prototype', title: 'Open for testing', now: true,
+    items: ['Android APK on Google Drive', 'Waitlist open for testers', 'Pilot questions welcome'],
   },
   {
-    chip: 'Next', label: 'Required before live use', title: 'Pilot readiness',
-    items: ['15 discovery interviews', 'Clinical and public-health review', 'A qualified response partner', 'Verified response points', 'Privacy, safeguarding and failure ownership'],
+    chip: 'Next', label: 'Required before live use', title: 'Before a live pilot',
+    items: ['15 discovery interviews', 'Clinical and public-health review', 'A qualified response partner', 'Checked response points', 'Privacy, safeguarding and failure plans'],
   },
   {
-    chip: 'Later', label: 'Only after pathway evidence', title: 'Scale',
-    items: ['Field-selected SMS or USSD', 'Another reviewed disease pathway', 'Approved facility integrations'],
+    chip: 'Later', label: 'Only after pilot evidence', title: 'Later',
+    items: ['SMS or USSD, only if field work shows they are needed', 'More reviewed disease guides', 'Links with approved health facilities'],
   },
 ];
 const measures = [
-  ['80% area understanding', 'At least eight in ten household participants identify whether the warning concerns their selected area.'],
-  ['80% source and action finding', 'At least eight in ten find the publisher, date, evidence type and current action without coaching.'],
-  ['100% danger-sign routing', 'Every scripted danger-sign case produces the reviewed urgent-care route; AI cannot override it.'],
-  ['100% operational trace', 'Every displayed destination has current verification and every training referral ends in acknowledgement or explicit failure.'],
+  ['80% understand the area', 'At least eight in ten residents can say whether the warning covers their area.'],
+  ['80% find the source and action', 'At least eight in ten can find who published the warning, the date, the evidence and what to do, without help.'],
+  ['100% correct danger-sign routing', 'Every test case with a danger sign leads to urgent care. AI cannot override it.'],
+  ['100% complete records', 'Every place shown has a current check, and every training referral ends as received or as a clear failure.'],
 ];
 ---
 <section class="roadmap panel panel--deep" id="roadmap" aria-labelledby="roadmap-title">
   <div class="shell">
     <div class="roadmap__head" data-reveal>
-      <h2 id="roadmap-title">Built, tested,<br />next to pilot.</h2>
-      <p class="roadmap__lede">No live pilot yet. The prototype is open for testing.</p>
+      <h2 id="roadmap-title">What is done,<br />and what comes next</h2>
+      <p class="roadmap__lede">There is no live pilot yet. The Android app is open for testing.</p>
     </div>
     <div class="roadmap__progress" aria-hidden="true"><div class="roadmap__bar"></div></div>
     <div class="roadmap__grid">
@@ -46,9 +46,9 @@ const measures = [
 
     <div class="roadmap__milestone" data-reveal>
       <div>
-        <span class="eyebrow">Training acceptance</span>
+        <span class="eyebrow">How we will judge the training</span>
         <h3>The next milestone</h3>
-        <p>Prove the pathway in one Kwara community. Funding would support community research, independent content review, response-point verification, language adaptation and a measured training exercise before any live pilot.</p>
+        <p>Show that the whole route works in one Kwara community. Funding would pay for community research, independent review, checking response points, adapting language and a measured training exercise before any live pilot.</p>
         <p>Android works now. SMS and USSD stay off until a real pilot is ready.</p>
         <div class="roadmap__actions">
           <a class="button button--bright" href="#inquiry">Explore a pilot <span class="button__arrow" aria-hidden="true">→</span></a>

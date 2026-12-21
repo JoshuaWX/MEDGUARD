@@ -23,12 +23,12 @@ test('homepage explains the complete warning-to-care training pathway', async ()
     'Starting with cholera in Kwara',
     'From a health warning',
     'to the right care.',
-    'MedGuard closes the gap between an infectious-disease warning and appropriate care.',
+    'MedGuard is an Android app being built in Nigeria.',
     'Historical Android training prototype',
     'See the training prototype',
     'Explore a pilot',
     'Share a suggestion',
-    'Prototype · Awareness only · Not diagnosis',
+    'Prototype. Awareness only. Not diagnosis.',
     'Implemented locally',
     'Required before live use',
     '15 discovery interviews',
@@ -66,7 +66,7 @@ test('the Android prototype download is clearly labelled and uses the approved e
   assert.match(download, /Download Android prototype/);
   assert.match(download, /Android APK/);
   assert.match(download, /Google Drive/);
-  assert.match(download, /Prototype · Awareness only · Not diagnosis/);
+  assert.match(download, /Prototype\. Awareness only\. Not diagnosis\./);
   assert.match(download, /https:\/\/drive\.google\.com\/drive\/folders\/1_7eQvcWuw3TwA6MQvGofCgl22solBN65/);
   assert.match(download, /rel="noopener noreferrer"/);
   assert.match(layout, /operatingSystem: 'Android'/);
@@ -165,5 +165,57 @@ test('pilot brief separates working code, validation, partners, and funding use'
   }
   for (const phrase of ['proven impact', 'funded by', 'partnered with', 'lives saved', 'predicts outbreaks', 'nationwide real-time alerts']) {
     assert.equal(pilot.includes(phrase), false, `Unsupported pilot claim found: ${phrase}`);
+  }
+});
+
+test('website copy uses plain sentences without dash or dot separators', async () => {
+  const files = [
+    '../src/pages/index.astro',
+    '../src/pages/how-it-works.astro',
+    '../src/pages/pilot.astro',
+    '../src/pages/safety.astro',
+    '../src/pages/privacy.astro',
+    '../src/pages/terms.astro',
+    '../src/pages/404.astro',
+    '../src/data/faq.ts',
+    '../src/layouts/BaseLayout.astro',
+    '../src/components/SiteHeader.astro',
+    '../src/components/SiteFooter.astro',
+    '../src/components/PageHero.astro',
+    '../src/components/PrototypeDownload.astro',
+    '../src/components/WaitlistForm.astro',
+    '../src/components/InquiryForm.astro',
+    '../src/components/home/Hero.astro',
+    '../src/components/home/WhyPanel.astro',
+    '../src/components/home/Steps.astro',
+    '../src/components/home/Timeline.astro',
+    '../src/components/home/Roadmap.astro',
+    '../src/components/home/AppShowcase.astro',
+    '../src/components/home/Partners.astro',
+    '../src/components/home/SafetyBand.astro',
+    '../src/components/home/Faq.astro',
+    '../src/components/home/SignupTabs.astro',
+  ];
+  for (const file of files) {
+    const source = await read(file);
+    for (const mark of ['\u2014', '\u2013', '\u00b7']) {
+      assert.equal(source.includes(mark), false, `Separator "${mark}" found in ${file}`);
+    }
+  }
+});
+
+test('app showcase and steps use real app screenshots', async () => {
+  const showcase = await read('../src/components/home/AppShowcase.astro');
+  const steps = await read('../src/components/home/Steps.astro');
+  for (const name of ['app-home.png', 'app-updates.png', 'app-area.png', 'app-care.png', 'app-response.png']) {
+    assert.ok(showcase.includes(`/media/app/${name}`), `Missing real app screen in showcase: ${name}`);
+  }
+  assert.equal(showcase.includes('/prototype/'), false, 'Showcase still points at old prototype renders');
+  for (const name of ['app-updates.png', 'app-care-step2.png', 'app-response.png']) {
+    assert.ok(steps.includes(`/media/app/${name}`), `Missing real app screen in steps: ${name}`);
+  }
+  assert.equal(steps.includes('/prototype/'), false, 'Steps still point at old prototype renders');
+  for (const name of ['app-home.png', 'app-updates.png', 'app-area.png', 'app-care.png', 'app-care-step2.png', 'app-response.png']) {
+    await access(new URL(`../public/media/app/${name}`, import.meta.url));
   }
 });

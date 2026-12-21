@@ -1,29 +1,72 @@
 ---
 import Video from '../Video.astro';
+import ResponsiveImage from '../ResponsiveImage.astro';
 ---
 <section class="hero panel" id="top" aria-labelledby="hero-title">
-  <div class="hero__media">
-    <Video src="/media/opt/why-child.mp4" poster="/media/opt/why-child.jpg" label="A child standing outside a home in a Nigerian community" />
+  <div class="hero__media" data-hero-media>
+    <div class="hero__slide is-active" data-hero-slide>
+      <Video src="/media/opt/why-child.mp4" poster="/media/opt/why-child.jpg" label="A child standing outside a home in a Nigerian community" />
+    </div>
+    <div class="hero__slide" data-hero-slide>
+      <ResponsiveImage class="hero__still" slug="rural-home" alt="A mother and child outside a rural home" sizes="100vw" loading="eager" />
+    </div>
+    <div class="hero__slide" data-hero-slide>
+      <ResponsiveImage class="hero__still" slug="mother-child-street" alt="A mother and child walking together along a street" sizes="100vw" loading="eager" />
+    </div>
   </div>
   <div class="hero__scrim" aria-hidden="true"></div>
   <div class="shell hero__inner">
-    <div class="hero__grid">
-      <div class="hero__copy">
-        <span class="eyebrow hero__eyebrow">Starting with cholera in Kwara</span>
-        <h1 class="hero__title" id="hero-title">From a health warning<br /> <em>to the right care.</em></h1>
-        <p class="hero__lede">MedGuard closes the gap between an infectious-disease warning and appropriate care.</p>
-        <div class="hero__actions">
-          <a class="button button--bright" href="#waitlist">Join the prototype <span class="button__arrow" aria-hidden="true">→</span></a>
-          <a class="button button--ghost-light" href="#how-it-works">See how it works</a>
-        </div>
-        <p class="hero__boundary">Historical Android training prototype · Awareness only · Not diagnosis</p>
+    <div class="hero__copy">
+      <span class="eyebrow hero__eyebrow">Starting with cholera in Kwara</span>
+      <h1 class="hero__title" id="hero-title">
+        <span class="hero__line"><span>From a health warning</span></span>
+        <span class="hero__line"><span><em>to the right care.</em></span></span>
+      </h1>
+      <p class="hero__lede">MedGuard is an Android app being built in Nigeria. It takes a reviewed cholera warning and shows you what it means for your area, what to do next and where to get help.</p>
+      <div class="hero__actions">
+        <a class="button button--bright" href="#waitlist">Join the prototype <span class="button__arrow" aria-hidden="true">→</span></a>
+        <a class="button button--ghost-light" href="#how-it-works">See how it works</a>
       </div>
-      <ul class="hero__facts" aria-label="What the prototype covers">
-        <li><strong>2017</strong><span>WHO-documented Kwara cholera outbreak, replayed as a training scenario</span></li>
-        <li><strong>Android</strong><span>Working training prototype, available from Google Drive</span></li>
-        <li><strong>5 LGAs</strong><span>Exact warning scope — not a state-wide guess</span></li>
-      </ul>
+      <p class="hero__boundary">Historical Android training prototype. Awareness only. Not diagnosis.</p>
     </div>
+    <ul class="hero__facts" aria-label="What the prototype covers">
+      <li><strong>2017</strong><span>WHO report on the Kwara cholera outbreak, used as a training replay</span></li>
+      <li><strong>Android</strong><span>Working training app, free on Google Drive</span></li>
+      <li><strong>5 LGAs</strong><span>Warnings name only the areas they cover</span></li>
+    </ul>
   </div>
   <a class="hero__scroll" href="#why" aria-label="Continue to why MedGuard exists"><span aria-hidden="true">↓</span></a>
 </section>
+
+<script>
+  const hero = document.querySelector<HTMLElement>('.hero');
+  if (hero) requestAnimationFrame(() => hero.classList.add('is-ready'));
+
+  const media = document.querySelector<HTMLElement>('[data-hero-media]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  if (media && !reduced.matches) {
+    const slides = [...media.querySelectorAll<HTMLElement>('[data-hero-slide]')];
+    if (slides.length > 1) {
+      let current = 0;
+      let timer: number | undefined;
+      const show = (index: number) => {
+        slides.forEach((slide, i) => {
+          slide.classList.toggle('is-active', i === index);
+          const video = slide.querySelector<HTMLVideoElement>('video');
+          if (video && video.src) {
+            if (i === index) video.play().catch(() => {});
+            else video.pause();
+          }
+        });
+        current = index;
+      };
+      const start = () => {
+        if (timer) return;
+        timer = window.setInterval(() => show((current + 1) % slides.length), 6500);
+      };
+      const stop = () => { if (timer) { window.clearInterval(timer); timer = undefined; } };
+      start();
+      document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+    }
+  }
+</script>

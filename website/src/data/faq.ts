@@ -6,31 +6,31 @@ export interface FaqItem {
 export const faqItems: FaqItem[] = [
   {
     question: 'What is MedGuard?',
-    answer: 'MedGuard is a Nigeria-first training prototype that connects a reviewed infectious-disease warning to local guidance, a non-diagnostic urgency check, verified response points and a consented handoff. It starts with a historical 2017 Kwara cholera replay and does not diagnose illness or replace a clinician.',
+    answer: 'MedGuard is a health app being built in Nigeria. It takes a reviewed warning about an infectious disease, such as cholera, and shows people in the affected area what to do and where to get help. The current build is a training prototype. It uses the 2017 Kwara cholera outbreak as a practice scenario.',
   },
   {
-    question: 'Is MedGuard a live outbreak alert?',
-    answer: 'No. There is no live pilot yet. The current build replays WHO’s documented 2017 Kwara cholera outbreak as a training scenario, and nothing in the prototype publishes a live warning or claims an outbreak is happening now.',
+    question: 'Is MedGuard sending live outbreak alerts?',
+    answer: 'No. There is no live pilot yet. The app replays the 2017 Kwara cholera report from WHO as a training exercise. Nothing in it sends a live warning or says an outbreak is happening now.',
   },
   {
-    question: 'What does the Kwara training replay show?',
-    answer: 'Select Ilorin West, inspect the dated 2017 warning and its five-LGA scope, read the reviewed action guide, run a danger-sign scenario, choose the synthetic training response point, and send a consented training referral for acknowledgement.',
+    question: 'What can I try in the Kwara replay?',
+    answer: 'Pick Ilorin West, read the dated 2017 warning and the five LGAs it names, open the action guide, answer a danger-sign scenario, choose the training response point and send a training referral with your consent.',
   },
   {
     question: 'Who is MedGuard for?',
-    answer: 'Households and caregivers in Nigerian communities, community health workers, and the public-health, WASH, clinical and response partners who would review content and own a real response in a pilot.',
+    answer: 'Families and caregivers in Nigerian communities, community health workers, and the public health, water and sanitation, clinical and emergency staff who would review the content and handle real referrals in a pilot.',
   },
   {
     question: 'Does MedGuard diagnose illness?',
-    answer: 'No. The urgency check uses fixed, reviewed rules to point to normal monitoring, same-day care, urgent care or emergency help. It explains that symptoms can have several causes, and AI cannot diagnose or lower the result. For a life-threatening emergency in Nigeria, call 112.',
+    answer: 'No. The care check uses fixed rules that clinicians have reviewed. It points to one of four levels: keep watching, see a doctor today, go to urgent care or get emergency help. It also explains that the symptoms can have other causes. AI can explain the result but cannot change it or make a diagnosis. In a life-threatening emergency in Nigeria, call 112.',
   },
   {
-    question: 'How do I try the Android prototype?',
-    answer: 'Join the waitlist for updates, or open the Android prototype folder on Google Drive from the download section. It is an Android APK for testing, not a Play Store release. Review Android’s install prompt before installing.',
+    question: 'How do I try the Android app?',
+    answer: 'Join the waitlist for updates, or open the Android prototype folder on Google Drive from the download section. It is an APK for testing, not a Play Store release. Check the Android install prompt before you install it.',
   },
   {
     question: 'How can my organisation get involved?',
-    answer: 'Send a pilot inquiry describing your community, clinical review, response service or research contribution. MedGuard has no formal institutional partners yet and is looking for one accountable response partner to test a bounded historical scenario responsibly.',
+    answer: 'Send a pilot inquiry and tell us about your community, clinical review, response service or research. MedGuard has no formal institutional partners yet. We are looking for one partner who can take responsibility for response, so we can test the 2017 scenario safely.',
   },
 ];
 
