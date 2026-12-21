@@ -3,76 +3,99 @@ import Video from '../Video.astro';
 const facts = [
   {
     count: '41', suffix: '%',
-    label: 'of Nigerians used the internet in 2024.',
-    note: 'Individuals using the internet · Nigeria · 2024',
-    source: 'World Bank / ITU',
+    label: 'of people in Nigeria used the internet in 2024.',
+    note: 'Individuals using the internet in Nigeria, 2024',
+    source: 'World Bank and ITU',
     href: 'https://data.worldbank.org/indicator/IT.NET.USER.ZS?locations=NG',
   },
   {
     count: '27', suffix: '%',
-    label: 'smartphone ownership in Nigeria in 2024.',
-    note: 'Smartphone ownership · Nigeria · 2024',
+    label: 'of people in Nigeria owned a smartphone in 2024.',
+    note: 'Smartphone ownership in Nigeria, 2024',
     source: 'GSMA',
     href: 'https://www.gsma.com/solutions-and-impact/connectivity-for-good/mobile-for-development/wp-content/uploads/2024/10/GSMA-Smartphone-Adoption-Report.pdf',
   },
   {
     count: '10837', suffix: '', display: '10,837',
-    label: 'cholera cases reported by WHO in Nigeria during the first nine months of 2024.',
-    note: '359 deaths · 35 states and FCT · 1 Jan–29 Sep 2024',
+    label: 'cholera cases reported by WHO in Nigeria in the first nine months of 2024.',
+    note: '359 deaths, 35 states and the FCT, 1 January to 29 September 2024',
     source: 'WHO situation report',
     href: 'https://www.who.int/docs/default-source/coronaviruse/situation-reports/20241008_multi-country_outbreak-of-cholera_sitrep_19.pdf?download=true&sfvrsn=2b766537_3',
   },
 ];
+const questions = ['Does this affect my area?', 'What should I do now?', 'Where can I get help?', 'Is this warning still current?'];
+const headingWords = ['A', 'warning', 'on', 'its', 'own', 'does', 'not', 'tell', 'a', 'family', 'what', 'to', 'do', 'next.'];
+const closingWords = [
+  { text: 'The', hl: false }, { text: 'questions', hl: false }, { text: 'are', hl: false }, { text: 'simple.', hl: false },
+  { text: 'Getting', hl: true }, { text: 'answers', hl: true }, { text: 'should', hl: true }, { text: 'not', hl: true }, { text: 'be', hl: true }, { text: 'hard.', hl: true },
+];
 ---
 <section class="why panel panel--deep" id="why" aria-labelledby="why-title">
   <div class="shell">
-    <div class="why__intro" data-reveal>
-      <span class="eyebrow">Why MedGuard</span>
-      <h2 class="why__title" id="why-title">A credible warning can still fail the household it is meant to help.</h2>
-      <p class="why__sub">A state-wide notice rarely answers the three questions a household actually has.</p>
+    <div class="why__intro">
+      <span class="eyebrow" data-reveal>Why MedGuard</span>
+      <h2 class="why__title" id="why-title" data-words>
+        {headingWords.map((word, index) => <span class="wyw" style={`--i:${index}`}>{word}{index < headingWords.length - 1 ? ' ' : ''}</span>)}
+      </h2>
+      <p class="why__sub" data-reveal>A state-wide alert can still leave a household with four simple questions.</p>
     </div>
 
-    <div class="why__card" data-reveal>
-      <div class="why__card-media">
-        <Video src="/media/opt/timeline-tap.mp4" poster="/media/opt/timeline-tap.jpg" label="Hands being washed thoroughly with soap and water" />
-      </div>
-      <div class="why__card-scrim" aria-hidden="true"></div>
-      <div class="why__card-content">
-        <div class="why__questions">
-          <p class="why__q">Does this concern my area?</p>
-          <p class="why__q">What should I do now?</p>
-          <p class="why__q">Where can I get appropriate help?</p>
-          <p class="why__q">Is this warning still current?</p>
+    <div class="why__story" data-why-story>
+      <div class="why__card" data-why-card>
+        <div class="why__card-media">
+          <Video src="/media/opt/timeline-tap.mp4" poster="/media/opt/timeline-tap.jpg" label="Hands being washed thoroughly with soap and water" />
         </div>
-        <p class="why__closing">The questions are simple.<br /><em>Getting the answer shouldn’t be hard.</em></p>
+        <div class="why__card-scrim" aria-hidden="true"></div>
+        <div class="why__card-content">
+          <ul class="why__questions" data-why-questions>
+            {questions.map((question) => <li class="why__q">{question}</li>)}
+          </ul>
+          <p class="why__closing" data-why-closing>
+            {closingWords.map((word, index) => <span class:list={['wyw', word.hl && 'is-hl']} style={`--i:${index}`}>{word.text}{index < closingWords.length - 1 ? ' ' : ''}</span>)}
+          </p>
+          <div class="why__stats" data-counters>
+            {facts.map((fact) => (
+              <article class="stat">
+                <span class="stat__value" data-count={fact.count} data-suffix={fact.suffix} data-display={fact.display}>{fact.display ?? `${fact.count}${fact.suffix}`}</span>
+                <span class="stat__label">{fact.label}</span>
+                <span class="stat__note">{fact.note}</span>
+                <a class="stat__source" href={fact.href} target="_blank" rel="noopener noreferrer">{fact.source}<span aria-hidden="true">&nbsp;↗</span></a>
+              </article>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
-
-    <div class="why__stats" data-reveal data-counters>
-      {facts.map((fact) => (
-        <article class="stat">
-          <span class="stat__value" data-count={fact.count} data-suffix={fact.suffix} data-display={fact.display}>{fact.display ?? `${fact.count}${fact.suffix}`}</span>
-          <span class="stat__label">{fact.label}</span>
-          <span class="stat__note">{fact.note}</span>
-          <a class="stat__source" href={fact.href} target="_blank" rel="noopener noreferrer">{fact.source}<span aria-hidden="true">&nbsp;↗</span></a>
-        </article>
-      ))}
-    </div>
-    <p class="why__disclaimer">Public-context facts — not MedGuard activity, forecasts or impact results. Figures are dated and linked to their source.</p>
+    <p class="why__disclaimer">These are public facts about Nigeria. They are not MedGuard results, forecasts or impact. Each figure is dated and linked to its source.</p>
   </div>
 </section>
 
 <script>
-  const groups = [...document.querySelectorAll<HTMLElement>('[data-counters]')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  if (groups.length && !reduced.matches && 'IntersectionObserver' in window) {
-    const format = (value: number) => value.toLocaleString('en-US');
-    const animate = (element: HTMLElement) => {
+  const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+
+  const heading = document.querySelector<HTMLElement>('[data-words]');
+  const headingWords = heading ? [...heading.querySelectorAll<HTMLElement>('.wyw')] : [];
+  const story = document.querySelector<HTMLElement>('[data-why-story]');
+  const card = document.querySelector<HTMLElement>('[data-why-card]');
+  const questions = [...document.querySelectorAll<HTMLElement>('[data-why-questions] .why__q')];
+  const closing = document.querySelector<HTMLElement>('[data-why-closing]');
+  const closingWords = closing ? [...closing.querySelectorAll<HTMLElement>('.wyw')] : [];
+  const stats = document.querySelector<HTMLElement>('[data-why-card] [data-counters]');
+
+  // Count the stats up once the card reaches its final state.
+  const format = (value: number) => value.toLocaleString('en-US');
+  let counted = false;
+  const countUp = () => {
+    if (counted || !stats) return;
+    counted = true;
+    if (reduced.matches) return;
+    stats.querySelectorAll<HTMLElement>('[data-count]').forEach((element) => {
       const target = Number(element.dataset.count);
       const suffix = element.dataset.suffix ?? '';
       if (!Number.isFinite(target)) return;
       const start = performance.now();
-      const duration = 1400;
+      const duration = 1200;
       const tick = (now: number) => {
         const progress = Math.min(1, (now - start) / duration);
         const eased = 1 - Math.pow(1 - progress, 3);
@@ -81,14 +104,63 @@ const facts = [
         else element.textContent = `${format(target)}${suffix}`;
       };
       requestAnimationFrame(tick);
-    };
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.querySelectorAll<HTMLElement>('[data-count]').forEach(animate);
-        observer.unobserve(entry.target);
+    });
+  };
+
+  const update = () => {
+    const narrow = innerWidth <= 960;
+    // Heading illuminates word by word as it enters the viewport.
+    if (heading && headingWords.length) {
+      if (reduced.matches) {
+        headingWords.forEach((word) => word.classList.add('is-on'));
+      } else {
+        const rect = heading.getBoundingClientRect();
+        const progress = clamp((innerHeight * 0.88 - rect.top) / (rect.height + innerHeight * 0.35));
+        const lit = Math.round(progress * headingWords.length);
+        headingWords.forEach((word, index) => word.classList.toggle('is-on', index < lit));
       }
-    }, { threshold: 0.35 });
-    groups.forEach((group) => observer.observe(group));
-  }
+    }
+    if (!story || !card) return;
+    if (reduced.matches || narrow) {
+      card.style.setProperty('--zp', '1');
+      questions.forEach((question) => { question.classList.add('is-on'); question.classList.remove('is-past'); });
+      closingWords.forEach((word) => word.classList.add('is-on'));
+      stats?.classList.add('is-visible');
+      countUp();
+      return;
+    }
+    const rect = story.getBoundingClientRect();
+    const travel = story.offsetHeight - innerHeight;
+    const progress = clamp(-rect.top / Math.max(1, travel));
+    card.style.setProperty('--zp', progress.toFixed(3));
+
+    // Questions come in one after another over the first half of the scroll.
+    const qSpan = 0.5;
+    questions.forEach((question, index) => {
+      const start = (index / questions.length) * qSpan;
+      const end = start + 0.07;
+      question.classList.toggle('is-on', progress >= start);
+      question.classList.toggle('is-past', progress >= end);
+    });
+    // Closing line lights up word by word from the middle of the scroll.
+    const wordSpan = closingWords.length;
+    closingWords.forEach((word, index) => {
+      const at = 0.46 + (index / wordSpan) * 0.36;
+      word.classList.toggle('is-on', progress >= at);
+    });
+    const statsVisible = progress >= 0.84;
+    stats?.classList.toggle('is-visible', statsVisible);
+    if (statsVisible) countUp();
+  };
+
+  let queued = false;
+  const onScroll = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; update(); });
+  };
+  update();
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
+  reduced.addEventListener('change', update);
 </script>

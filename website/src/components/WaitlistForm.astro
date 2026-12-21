@@ -41,7 +41,7 @@
       const apiBase = document.querySelector<HTMLMetaElement>('meta[name="medguard-api-base"]')?.content;
       if (!apiBase) { status.textContent = 'The waitlist is temporarily unavailable. Please try again later.'; status.dataset.tone = 'error'; return; }
       submit.disabled = true;
-      status.textContent = 'Adding you securely…';
+      status.textContent = 'Adding you securely...';
       status.dataset.tone = '';
       try {
         const response = await fetch(`${apiBase.replace(/\/$/, '')}/functions/v1/join-waitlist`, {
@@ -50,7 +50,7 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(friendlyError(result.error));
-        status.textContent = result.message || 'You’re on the list. We’ll be in touch when a prototype place opens.';
+        status.textContent = result.message || 'You are on the list. We will be in touch when a prototype place opens.';
         status.dataset.tone = 'success';
         form.reset();
       } catch (error) {

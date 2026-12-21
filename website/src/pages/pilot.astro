@@ -5,13 +5,13 @@ import PrototypeDownload from '../components/PrototypeDownload.astro';
 ---
 
 <BaseLayout
-  title="Kwara cholera pilot brief · MedGuard"
-  description="The bounded Kwara cholera training pathway: what is implemented, what needs validation, what funding unlocks and what must be proven before live community use."
+  title="Kwara cholera pilot brief | MedGuard"
+  description="What MedGuard has built for the Kwara cholera training route, what still needs testing, what funding would pay for, and what must be proven before live community use."
 >
   <PageHero
-    eyebrow="Kwara cholera pathway"
+    eyebrow="Kwara cholera pilot brief"
     title="Help us prove the route from warning to care."
-    description="We built the historical training pathway. We now need community evidence, independent review, verified response capacity, and one accountable operating partner."
+    description="We have built the training route. Now we need evidence from the community, independent review, checked response capacity and one partner who can take responsibility for response."
     image="rural-home"
     imageAlt="A mother and child outside a rural home"
   />
@@ -20,33 +20,33 @@ import PrototypeDownload from '../components/PrototypeDownload.astro';
     <div class="shell pilot-two-col">
       <div data-reveal>
         <span class="eyebrow">The problem</span>
-        <h2>Publication is not the same as a completed response.</h2>
+        <h2>Sending a warning is not the same as getting care.</h2>
       </div>
-      <p data-reveal>A credible warning can still be too broad, hard to interpret, or disconnected from a prepared service. A household may not know whether its LGA was named, how urgent a symptom is, or whether a nearby listing can actually provide the relevant help.</p>
+      <p data-reveal>A good warning can still be too broad, hard to understand or disconnected from services that are ready. A family may not know if their LGA is named, how urgent a symptom is, or whether a nearby clinic can actually help.</p>
     </div>
   </section>
 
   <section class="section panel panel--mist pilot-ledger-section" aria-labelledby="pilot-ledger-heading">
     <div class="shell">
       <header class="section-head" data-reveal>
-        <span class="eyebrow">Readiness ledger</span>
+        <span class="eyebrow">Where things stand</span>
         <h2 id="pilot-ledger-heading">What works locally, what needs validation, and what requires a partner.</h2>
       </header>
       <div class="pilot-ledger">
         <article class="pilot-ledger__item pilot-ledger__item--ready" data-reveal>
           <span>In the prototype</span>
-          <h3>One runnable vertical slice</h3>
-          <ul><li>WHO 2017 Kwara historical replay</li><li>Exact five-LGA warning scope</li><li>Versioned action guide and expiry</li><li>Deterministic cholera urgency rules</li><li>Verified training response point</li><li>Consented minimal referral and partner acknowledgement</li></ul>
+          <h3>What is in the prototype</h3>
+          <ul><li>WHO 2017 Kwara historical replay</li><li>Exact five-LGA warning scope</li><li>Action guide with a version and expiry date</li><li>Fixed cholera urgency rules</li><li>Training response point</li><li>Consented short referral and partner acknowledgement</li></ul>
         </article>
         <article class="pilot-ledger__item pilot-ledger__item--pilot" data-reveal data-reveal-delay="1">
           <span>To validate</span>
-          <h3>Comprehension, safety, and use</h3>
-          <ul><li>Whether residents recognise area relevance</li><li>Whether source, date, evidence type, and current action are easy to find</li><li>Whether danger signs consistently lead to care</li><li>Which access channel people notice and trust</li><li>Whether a pre-arrival summary helps or burdens facilities</li></ul>
+          <h3>What we need to test</h3>
+          <ul><li>Whether residents can tell if a warning covers their area</li><li>Whether people can find the source, date, evidence and current action</li><li>Whether danger signs always lead to care</li><li>Which channel people notice and trust</li><li>Whether a short summary before arrival helps clinics or adds work</li></ul>
         </article>
         <article class="pilot-ledger__item pilot-ledger__item--partner" data-reveal data-reveal-delay="2">
           <span>Requires collaboration</span>
-          <h3>Responsible operation</h3>
-          <ul><li>Community discovery and language selection</li><li>Clinical and public-health content review</li><li>Verified response points and failure ownership</li><li>Data-protection and safeguarding procedures</li><li>Telecom participation only if SMS or USSD is selected</li></ul>
+          <h3>What needs a partner</h3>
+          <ul><li>Community research and language choice</li><li>Clinical and public health review</li><li>Checked response points and a plan for failures</li><li>Data protection and safeguarding</li><li>Telecom partners only if SMS or USSD is chosen</li></ul>
         </article>
       </div>
     </div>
@@ -54,20 +54,20 @@ import PrototypeDownload from '../components/PrototypeDownload.astro';
 
   <section class="section panel panel--light pilot-questions">
     <div class="shell pilot-questions__grid">
-      <header data-reveal><span class="eyebrow">Training acceptance</span><h2>Evidence before live use.</h2></header>
+      <header data-reveal><span class="eyebrow">How we will judge the training</span><h2>Evidence before live use.</h2></header>
       <ol>
-        <li data-reveal><strong>80% area understanding</strong><span>At least eight in ten household participants identify whether the warning concerns their selected area.</span></li>
-        <li data-reveal data-reveal-delay="1"><strong>80% source and action finding</strong><span>At least eight in ten find the publisher, date, evidence type, and current action without coaching.</span></li>
-        <li data-reveal data-reveal-delay="1"><strong>100% danger-sign routing</strong><span>Every scripted danger-sign case produces the reviewed urgent-care route; AI cannot override it.</span></li>
-        <li data-reveal data-reveal-delay="2"><strong>100% operational trace</strong><span>Every displayed destination has current verification, and every training referral ends in acknowledgement or explicit failure.</span></li>
+        <li data-reveal><strong>80% understand the area</strong><span>At least eight in ten residents can say whether the warning covers their area.</span></li>
+        <li data-reveal data-reveal-delay="1"><strong>80% find the source and action</strong><span>At least eight in ten can find the publisher, date, evidence type and current action without help.</span></li>
+        <li data-reveal data-reveal-delay="1"><strong>100% danger-sign routing</strong><span>Every scripted danger sign leads to the reviewed urgent care route. AI cannot override it.</span></li>
+        <li data-reveal data-reveal-delay="2"><strong>100% complete records</strong><span>Every place shown has a current check, and every training referral ends as received or as a clear failure.</span></li>
       </ol>
     </div>
   </section>
 
   <section class="section panel panel--soft">
     <div class="shell pilot-two-col">
-      <div data-reveal><span class="eyebrow">What funding unlocks</span><h2>Research and response readiness, not a nationwide launch.</h2></div>
-      <div data-reveal><p>Funding supports 15 discovery interviews, independent clinical and public-health review, response-point verification, language adaptation, partner operations, safeguarding, delivery-channel testing, and evaluation.</p><p>Prediction models, additional diseases, full health-record exchange, and hardware remain later work. Each disease needs its own reviewed source, guide, urgency logic, services, and accountable response.</p></div>
+      <div data-reveal><span class="eyebrow">What funding unlocks</span><h2>Research and response readiness, not a national launch.</h2></div>
+      <div data-reveal><p>Funding pays for 15 discovery interviews, independent clinical and public health review, checking response points, adapting language, partner operations, safeguarding, testing delivery channels and evaluation.</p><p>Prediction models, more diseases, full health record sharing and hardware come later. Each disease needs its own reviewed source, guide, urgency rules, services and responsible partner.</p></div>
     </div>
   </section>
 
@@ -75,7 +75,7 @@ import PrototypeDownload from '../components/PrototypeDownload.astro';
 
   <section class="section panel panel--mist pilot-contact">
     <div class="shell pilot-two-col">
-      <div data-reveal><span class="eyebrow">Explore a pilot</span><h2>Bring an accountable response role.</h2><p>MedGuard has no formal institutional partners yet. We are looking for a Kwara community contact, qualified content reviewers, response-point operators, and public-health or WASH practitioners who can help test one bounded historical scenario responsibly.</p></div>
+      <div data-reveal><span class="eyebrow">Explore a pilot</span><h2>Bring a response role.</h2><p>MedGuard has no formal institutional partners yet. We are looking for a community contact in Kwara, qualified content reviewers, response point operators, and public health or water and sanitation workers who can help test one historical scenario safely.</p></div>
       <div class="pilot-contact__actions" data-reveal>
         <a class="button button--primary" href="/#inquiry" data-inquiry-topic="pilot">Send a pilot inquiry <span class="button__arrow" aria-hidden="true">→</span></a>
         <a class="button button--outline" href="/how-it-works">Read how MedGuard works</a>
