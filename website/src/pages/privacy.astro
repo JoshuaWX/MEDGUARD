@@ -2,9 +2,18 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 ---
-<BaseLayout title="Privacy" description="How the MedGuard website forms and mobile prototype handle email, health, location and notification data.">
-  <PageHero eyebrow="Privacy" title="Collect less. Explain more." description="This notice separates the public website waitlist from the mobile prototype because they handle very different kinds of information." />
-  <section class="section section--white"><div class="shell prose">
+<BaseLayout
+  title="Privacy notice · MedGuard"
+  description="How the MedGuard website forms and Android training prototype handle email, inquiry, health, location and notification data."
+>
+  <PageHero
+    eyebrow="Privacy"
+    title="Collect less. Explain more."
+    description="This notice separates the public website waitlist from the mobile prototype because they handle very different kinds of information."
+    image="family-sofa"
+    imageAlt="A family sitting together on a sofa at home"
+  />
+  <section class="section panel panel--soft"><div class="shell prose">
     <p><strong>Last updated: 30 August 2026.</strong></p>
     <h2>Website waitlist</h2><p>When you join the prototype waitlist, we collect your email address, optional platform preference and the time you gave contact consent. We use this only to manage prototype access and send important testing updates.</p><p>The waitlist does not ask for your name, health information or location. Version one uses no marketing analytics or advertising trackers. Basic technical request handling may occur at our infrastructure providers, but MedGuard does not intentionally store your IP address in the waitlist record.</p>
     <h2>Pilot and feedback inquiries</h2><p>If you send a pilot request, product suggestion or community idea, we collect your email address, inquiry topic, message, consent time and any organization or role you choose to provide. Do not include symptoms, diagnoses, medical records, location details or another person’s information. Duplicate and rate-limit checks use one-way technical keys; raw IP addresses are not stored in the inquiry record.</p>

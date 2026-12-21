@@ -2,15 +2,26 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 ---
-<BaseLayout title="Safety" description="MedGuard’s safety limits, evidence language, privacy principles and Nigeria emergency guidance.">
-  <PageHero eyebrow="Safety" title="Know what MedGuard can—and cannot—tell you." description="Safety is not a footer disclaimer. It shapes how the product labels evidence, handles uncertainty and routes urgent situations." />
-  <section class="section section--white"><div class="shell prose">
-    <div class="emergency-card"><strong>Medical emergency?</strong><p>If someone may be in immediate danger, call Nigeria’s national emergency number <strong>112</strong> and seek urgent medical care. Do not wait for MedGuard or a chatbot response.</p></div>
-    <h2>MedGuard is an awareness tool</h2><p>It does not diagnose disease, confirm that a person is ill, prescribe medication, replace clinical examination or guarantee that an area is safe.</p>
-    <h2>Evidence language matters</h2><h3>Reviewed warning</h3><p>A public warning must start with an official notice or partner-reviewed report, retain its publisher and date, name its actual geographic scope, link to a reviewed action guide, and expire unless it is renewed.</p><h3>Research Lab outlook</h3><p>A model result is experimental. It can be incomplete or wrong, cannot become a public warning, and cannot trigger a public notification. MedGuard’s current cholera rainfall work is labelled as a seasonal indicator—not an outbreak forecast.</p><h3>Environmental context</h3><p>Weather and air quality may support general awareness, but weather alone is never proof of a particular disease.</p>
-    <h2>No warning is not an all-clear</h2><p>“No current reviewed warning” means MedGuard has no publishable warning for the selected area and time. It does not prove that illness or an outbreak is absent.</p>
-    <h2>Personal signals have limits</h2><p>Check-in summaries reflect information a user chose to record. They are not medical assessments. Persistent, severe or worsening symptoms need professional evaluation.</p>
-    <h2>Official sources, not endorsements</h2><p>MedGuard may reference public information from the <a href="https://ncdc.gov.ng/" rel="external">Nigeria Centre for Disease Control and Prevention</a> and the <a href="https://www.who.int/" rel="external">World Health Organization</a>. Neither reference implies a partnership, approval or endorsement.</p>
-    <div class="prose-callout"><strong>When someone feels unwell:</strong> use the reviewed urgency path and choose professional medical care over an experimental model or chatbot answer.</div>
-  </div></section>
+<BaseLayout
+  title="Safety and limits · MedGuard"
+  description="MedGuard’s safety limits, evidence language, privacy principles and Nigeria emergency guidance. Awareness only — not diagnosis or emergency care."
+>
+  <PageHero
+    eyebrow="Safety"
+    title="Know what MedGuard can—and cannot—tell you."
+    description="Safety is not a footer disclaimer. It shapes how the product labels evidence, handles uncertainty and routes urgent situations."
+    image="water-pills"
+    imageAlt="A person holding a glass of water and medication"
+  />
+  <section class="section panel panel--soft">
+    <div class="shell prose">
+      <div class="emergency-card"><strong>Medical emergency?</strong><p>If someone may be in immediate danger, call Nigeria’s national emergency number <strong>112</strong> and seek urgent medical care. Do not wait for MedGuard or a chatbot response.</p></div>
+      <h2>MedGuard is an awareness tool</h2><p>It does not diagnose disease, confirm that a person is ill, prescribe medication, replace clinical examination or guarantee that an area is safe.</p>
+      <h2>Evidence language matters</h2><h3>Reviewed warning</h3><p>A public warning must start with an official notice or partner-reviewed report, retain its publisher and date, name its actual geographic scope, link to a reviewed action guide, and expire unless it is renewed.</p><h3>Research Lab outlook</h3><p>A model result is experimental. It can be incomplete or wrong, cannot become a public warning, and cannot trigger a public notification. MedGuard’s current cholera rainfall work is labelled as a seasonal indicator—not an outbreak forecast.</p><h3>Environmental context</h3><p>Weather and air quality may support general awareness, but weather alone is never proof of a particular disease.</p>
+      <h2>No warning is not an all-clear</h2><p>“No current reviewed warning” means MedGuard has no publishable warning for the selected area and time. It does not prove that illness or an outbreak is absent.</p>
+      <h2>Personal signals have limits</h2><p>Check-in summaries reflect information a user chose to record. They are not medical assessments. Persistent, severe or worsening symptoms need professional evaluation.</p>
+      <h2>Official sources, not endorsements</h2><p>MedGuard may reference public information from the <a href="https://ncdc.gov.ng/" rel="external">Nigeria Centre for Disease Control and Prevention</a> and the <a href="https://www.who.int/" rel="external">World Health Organization</a>. Neither reference implies a partnership, approval or endorsement.</p>
+      <div class="prose-callout"><strong>When someone feels unwell:</strong> use the reviewed urgency path and choose professional medical care over an experimental model or chatbot answer.</div>
+    </div>
+  </section>
 </BaseLayout>

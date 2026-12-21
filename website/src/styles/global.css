@@ -171,7 +171,7 @@
 
   /* ---------- Brand ---------- */
   .brand { display: inline-flex; align-items: center; gap: 0.6rem; color: inherit; font-family: var(--display); font-size: 1.32rem; font-weight: 700; letter-spacing: -0.035em; text-decoration: none; }
-  .brand img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; }
+  .brand img { width: 36px; height: 36px; padding: 3px; border-radius: 10px; object-fit: contain; background: var(--signal-deep); }
   .brand--inverse { color: var(--white); }
 
   /* ---------- Hero ---------- */
@@ -524,7 +524,8 @@
     .why__stats { grid-template-columns: 1fr; }
     .stat { padding: 1.4rem 0; border-left: 0; border-top: 1px solid rgb(255 255 255 / 14%); }
     .stat:first-child { border-top: 0; }
-    .step-card { position: relative; top: auto; grid-template-columns: 1fr; min-height: 0; }
+    .step-card { position: relative; top: auto; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .step-card__media { min-width: 0; width: 100%; }
     .step-card__media { min-height: 280px; aspect-ratio: 4 / 3; }
     .timeline__layout { display: none; }
     .timeline__mobile { display: grid; }

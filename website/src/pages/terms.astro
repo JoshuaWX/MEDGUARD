@@ -2,9 +2,18 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 ---
-<BaseLayout title="Terms" description="Terms for the MedGuard public website, forms and prototype access.">
-  <PageHero eyebrow="Terms" title="Terms for an early-stage prototype." description="These terms cover the public website, contact forms and prototype-access list. They do not turn MedGuard into a medical service." />
-  <section class="section section--white"><div class="shell prose">
+<BaseLayout
+  title="Terms of use · MedGuard"
+  description="Terms for the MedGuard public website, contact forms and prototype access list. An early-stage training prototype, not a medical service."
+>
+  <PageHero
+    eyebrow="Terms"
+    title="Terms for an early-stage prototype."
+    description="These terms cover the public website, contact forms and prototype-access list. They do not turn MedGuard into a medical service."
+    image="hand-capsules"
+    imageAlt="A person taking a tablet from their hand"
+  />
+  <section class="section panel panel--soft"><div class="shell prose">
     <p><strong>Last updated: 30 August 2026.</strong></p>
     <h2>Prototype status</h2><p>MedGuard is an experimental health-awareness product under active development. Features, availability, data sources and access may change or stop without notice.</p>
     <h2>Android prototype download</h2><p>The Android prototype is provided through an external Google Drive folder, not Google Play. Before installing it, review the file name and Android’s installation prompt. The download is optional and is not a medical or emergency service.</p>
