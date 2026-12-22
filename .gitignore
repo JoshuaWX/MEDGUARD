@@ -82,3 +82,8 @@ medguard-presentation/
 
 # Raw website media sources (optimised derivatives live in website/public/media/opt)
 website/media/
+
+# Local design reference screenshots and notes (Noosi study, not part of the site)
+Noosi-website/
+# Local Playwright MCP browser artifacts
+.playwright-mcp/
