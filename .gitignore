@@ -82,3 +82,6 @@ medguard-presentation/
 
 # Raw website media sources (optimised derivatives live in website/public/media/opt)
 website/media/
+
+# Local Playwright MCP browser artifacts
+.playwright-mcp/
