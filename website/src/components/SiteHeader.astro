@@ -110,13 +110,13 @@ const current = (href: string) => path === href;
       const waitlistEmail = document.querySelector<HTMLInputElement>('#waitlist-email');
       if (waitlistEmail) {
         waitlistEmail.value = email.trim();
-        const consent = document.querySelector<HTMLInputElement>('#waitlist-consent');
+        try { sessionStorage.removeItem('medguard:subscribe-email'); } catch { /* storage unavailable */ }
         const panel = document.querySelector<HTMLElement>('[data-signup-panel="0"]');
         if (panel && panel.hidden) {
           document.querySelector<HTMLButtonElement>('[data-signup-tab="0"]')?.click();
         }
         document.querySelector('#waitlist')?.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
-        (consent ?? waitlistEmail).focus({ preventScroll: true });
+        waitlistEmail.focus({ preventScroll: true });
         subscribeForm.reset();
       } else {
         window.location.href = '/#waitlist';

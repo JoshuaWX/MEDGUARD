@@ -22,7 +22,7 @@ export const faqItems: FaqItem[] = [
   },
   {
     question: 'Does MedGuard diagnose illness?',
-    answer: 'No. The care check uses fixed rules that clinicians have reviewed. It points to one of four levels: keep watching, see a doctor today, go to urgent care or get emergency help. It also explains that the symptoms can have other causes. AI can explain the result but cannot change it or make a diagnosis. In a life-threatening emergency in Nigeria, call 112.',
+    answer: 'No. The care check uses fixed rules built from standard public health guidance, and it still needs independent clinical review before any live pilot. It points to one of four levels: keep watching, see a doctor today, go to urgent care or get emergency help. It also explains that the symptoms can have other causes. AI can explain the result but cannot change it or make a diagnosis. In a life-threatening emergency in Nigeria, call 112.',
   },
   {
     question: 'How do I try the Android app?',
