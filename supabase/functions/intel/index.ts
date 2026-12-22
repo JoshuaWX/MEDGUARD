@@ -12,6 +12,12 @@ import {
   HEALTH_DISCLAIMER,
 } from '../_shared/risk-engine.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
+import {
+  createSupabaseCacheStore,
+  publicCacheHeaders,
+  withResponseCache,
+  type CacheState,
+} from '../_shared/response-cache.ts';
 import { buildBrainAsync } from '../_shared/brain/buildBrain.ts';
 import { toBrainInput } from '../_shared/brain/intelAdapter.ts';
 import { loadTrendBaseline } from '../_shared/brain/trendBaseline.ts';
@@ -121,6 +127,13 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
       ...(init.headers || {}),
     },
   });
+}
+
+// A response with no personal data attached (guest / area-only) is safe to
+// cache at the CDN for a short window. Authenticated responses carry
+// `personalBrain` and must never be shared.
+function intelCacheHeaders(cache: CacheState, hasPersonal: boolean): Record<string, string> {
+  return hasPersonal ? { 'Cache-Control': 'private, no-store' } : publicCacheHeaders(cache, 120, 300);
 }
 
 // State coordinates for weather lookup (approximate centers)
@@ -633,245 +646,228 @@ serve(async (req: Request) => {
       }, { status: 400 });
     }
 
-    // Check DB cache first (intel_cache). If service role is not configured, skip cache.
-    const admin = tryCreateAdminClient();
-    
     // Use precise coordinates if provided, otherwise fall back to state center
-    const usePreciseCoords = lat !== null && lon !== null && 
+    const usePreciseCoords = lat !== null && lon !== null &&
       Number.isFinite(lat) && Number.isFinite(lon) &&
       lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
-    
-    const coords = usePreciseCoords 
+
+    const coords = usePreciseCoords
       ? { lat: lat!, lon: lon! }
       : (NIGERIA_STATE_COORDS[stateNormalized] || { lat: 9.082, lon: 8.6753 });
-    
+
     // Cache key includes coordinates for precision (rounded to 2 decimal places for reasonable cache hits)
-    const cacheKey = usePreciseCoords 
+    const cacheKey = usePreciseCoords
       ? `${stateNormalized}_${coords.lat.toFixed(2)}_${coords.lon.toFixed(2)}`
       : stateNormalized;
-    
-    if (admin) {
-      const { data: cached } = await admin
-        .from('intel_cache')
-        .select('payload, expires_at')
-        .eq('region_key', cacheKey)
-        .eq('scope', 'v2')  // Use new scope for v2 response format
-        .maybeSingle();
 
-      if (cached?.payload && cached?.expires_at) {
-        const expiresAt = new Date(cached.expires_at).getTime();
-        if (Number.isFinite(expiresAt) && expiresAt > Date.now()) {
-          logIntel('cache_hit', { scope: 'v2', preciseLocation: usePreciseCoords, durationMs: elapsedMs(reqStart) });
-          const cachedPayload = cached.payload as Record<string, unknown>;
-          const cachedArea = ((cachedPayload.location as Record<string, unknown> | undefined)?.state as string) || state;
-          const withPersonal = await attachPersonalBrain(cachedPayload, req, authUserId, cachedArea);
-          return jsonResponse(withPersonal);
-        }
+    const admin = tryCreateAdminClient();
+    const cacheStore = createSupabaseCacheStore(admin);
+    const cacheOptions = { ttlSeconds: 15 * 60, staleTtlSeconds: 30 * 60, memoryTtlSeconds: 30 };
+    const intelCacheKey = `intel:v2:${cacheKey}`;
+    const buildAreaResponse = async () => {
+      logIntel('cache_miss', { scope: 'v2', cacheEnabled: admin ? true : false, preciseLocation: usePreciseCoords });
+
+      // Fetch all data in parallel: weather, AQI, WHO official alerts
+      const [weatherResult, aqiResult, whoAlerts] = await Promise.all([
+        fetchWeather(coords.lat, coords.lon),
+        fetchAQI(coords.lat, coords.lon),
+        fetchWHOAlerts(),
+      ]);
+
+      // Outbreaks now come ONLY from official channels: admin-curated verified_reports
+      // (NCDC/WHO-confirmed, loaded below) plus the WHO Disease Outbreak News feed.
+      // disease.sh COVID stats were removed — they are not an official Nigerian
+      // outbreak source and the app must not imply NCDC confirmation it does not have.
+      const outbreaks: never[] = [];
+
+      // Prepare weather data for risk engine
+      const weatherData: WeatherData | null = weatherResult?.current ?? null;
+      const forecastData: ForecastData | null = weatherResult?.forecast ?? null;
+
+      // Calculate disease risks using the risk engine
+      let riskAssessment: RiskAssessment | null = null;
+      if (weatherData) {
+        riskAssessment = assessDiseaseRisks(weatherData, forecastData, stateNormalized);
       }
-    }
-    
-    logIntel('cache_miss', { scope: 'v2', cacheEnabled: admin ? true : false, preciseLocation: usePreciseCoords });
 
-    // Fetch all data in parallel: weather, AQI, WHO official alerts
-    const [weatherResult, aqiResult, whoAlerts] = await Promise.all([
-      fetchWeather(coords.lat, coords.lon),
-      fetchAQI(coords.lat, coords.lon),
-      fetchWHOAlerts(),
-    ]);
+      // Get AQI insights if available (health-first calculation happens inside getAQIInsight)
+      const aqiInsight = aqiResult ? getAQIInsight(aqiResult.data) : null;
 
-    // Outbreaks now come ONLY from official channels: admin-curated verified_reports
-    // (NCDC/WHO-confirmed, loaded below) plus the WHO Disease Outbreak News feed.
-    // disease.sh COVID stats were removed — they are not an official Nigerian
-    // outbreak source and the app must not imply NCDC confirmation it does not have.
-    const outbreaks: never[] = [];
+      // Get season info
+      const now = new Date();
+      const season = getNigeriaSeason(now.getMonth(), stateNormalized);
 
-    // Prepare weather data for risk engine
-    const weatherData: WeatherData | null = weatherResult?.current ?? null;
-    const forecastData: ForecastData | null = weatherResult?.forecast ?? null;
+      // MedGuard Brain v1 (Phase 3): area/community signal fusion.
+      // Computed ONLY from values already gathered above (no extra fetch).
+      // The area brain is safe to share and is stored in the shared cache.
+      // Phase 4 + 5: aggregated symptom-trend baseline and verified reports.
+      // Both best-effort; return [] if unavailable so the Brain still builds.
+      const [trendBaseline, verifiedReports, riskForecast] = await Promise.all([
+        loadTrendBaseline(admin, stateNormalized, null),
+        loadVerifiedReports(admin, stateNormalized),
+        loadRiskForecast(admin, stateNormalized),
+      ]);
+      // Visible disease-specific outlooks come only from attributable verified
+      // reports or active forecast rows. Weather is environmental context, never
+      // evidence by itself of a disease alert.
+      const areaOutlook = buildAreaOutlook(verifiedReports, riskForecast, now);
+      let brain = null as Awaited<ReturnType<typeof buildBrainAsync>> | null;
+      try {
+        brain = await buildBrainAsync(
+          toBrainInput({
+            area: state,
+            scope: 'area',
+            weather: weatherData,
+            forecast: forecastData,
+            season,
+            aqiInsight,
+            diseases: null,
+            outbreaks,
+            whoAlerts,
+            trendBaseline,
+            verifiedReports,
+            riskForecast,
+            now,
+          }),
+          { useLlm: BRAIN_LLM_SUMMARY },
+        );
+        logIntel('brain_built', { scope: 'area', riskLevel: brain.riskLevel, confidence: brain.confidence, signals: brain.meta.signalsUsed, generatedBy: brain.meta.generatedBy });
+      } catch (err) {
+        logIntel('brain_error', { scope: 'area', message: err instanceof Error ? err.message : String(err) });
+        brain = null;
+      }
 
-    // Calculate disease risks using the risk engine
-    let riskAssessment: RiskAssessment | null = null;
-    if (weatherData) {
-      riskAssessment = assessDiseaseRisks(weatherData, forecastData, stateNormalized);
-    }
+      // Build comprehensive response
+      const response = {
+        generatedAt: now.toISOString(),
+        version: 'v2',
 
-    // Get AQI insights if available (health-first calculation happens inside getAQIInsight)
-    const aqiInsight = aqiResult ? getAQIInsight(aqiResult.data) : null;
+        location: {
+          state,
+          stateNormalized,
+          isKnownState: NIGERIA_STATES.includes(stateNormalized),
+          coordinates: coords,
+          preciseLocation: usePreciseCoords,  // true if using user's GPS, false if using state center
+          region: riskAssessment?.location.region ?? null,
+        },
 
-    // Get season info
-    const now = new Date();
-    const season = getNigeriaSeason(now.getMonth(), stateNormalized);
+        season,
 
-    // MedGuard Brain v1 (Phase 3): area/community signal fusion.
-    // Computed ONLY from values already gathered above (no extra fetch).
-    // The area brain is safe to share and is stored in the shared cache.
-    // Phase 4 + 5: aggregated symptom-trend baseline and verified reports.
-    // Both best-effort; return [] if unavailable so the Brain still builds.
-    const [trendBaseline, verifiedReports, riskForecast] = await Promise.all([
-      loadTrendBaseline(admin, stateNormalized, null),
-      loadVerifiedReports(admin, stateNormalized),
-      loadRiskForecast(admin, stateNormalized),
-    ]);
-    // Visible disease-specific outlooks come only from attributable verified
-    // reports or active forecast rows. Weather is environmental context, never
-    // evidence by itself of a disease alert.
-    const areaOutlook = buildAreaOutlook(verifiedReports, riskForecast, now);
-    let brain = null as Awaited<ReturnType<typeof buildBrainAsync>> | null;
-    try {
-      brain = await buildBrainAsync(
-        toBrainInput({
-          area: state,
-          scope: 'area',
-          weather: weatherData,
+        weather: weatherResult ? {
+          current: {
+            temp: weatherData?.temp,
+            humidity: weatherData?.humidity,
+            precipitation: weatherData?.precipitation,
+            windSpeed: weatherData?.windSpeed,
+          },
           forecast: forecastData,
-          season,
-          aqiInsight,
-          diseases: null,
-          outbreaks,
-          whoAlerts,
-          trendBaseline,
-          verifiedReports,
-          riskForecast,
-          now,
-        }),
-        { useLlm: BRAIN_LLM_SUMMARY },
-      );
-      logIntel('brain_built', { scope: 'area', riskLevel: brain.riskLevel, confidence: brain.confidence, signals: brain.meta.signalsUsed, generatedBy: brain.meta.generatedBy });
-    } catch (err) {
-      logIntel('brain_error', { scope: 'area', message: err instanceof Error ? err.message : String(err) });
-      brain = null;
-    }
+          source: weatherResult.source,
+        } : null,
 
-    // Build comprehensive response
-    const response = {
-      generatedAt: now.toISOString(),
-      version: 'v2',
-      
-      location: {
-        state,
-        stateNormalized,
-        isKnownState: NIGERIA_STATES.includes(stateNormalized),
-        coordinates: coords,
-        preciseLocation: usePreciseCoords,  // true if using user's GPS, false if using state center
-        region: riskAssessment?.location.region ?? null,
-      },
-      
-      season,
-      
-      weather: weatherResult ? {
-        current: {
-          temp: weatherData?.temp,
-          humidity: weatherData?.humidity,
-          precipitation: weatherData?.precipitation,
-          windSpeed: weatherData?.windSpeed,
+        // NEW: Air Quality data with health-first AQI calculation
+        // AQI is computed from pollutant concentrations using "worst pollutant" approach
+        // Priority: PM2.5 > PM10 > CO > NO₂ (see risk-engine.ts for details)
+        airQuality: aqiResult ? {
+          aqi: aqiResult.data.aqi,
+          insight: aqiInsight,
+          // Keep a lightweight pollutant object for UI convenience.
+          // PM2.5/PM10 include status so the app can show health-oriented badges.
+          pollutants: {
+            pm2_5: aqiInsight?.pollutants?.pm2_5,
+            pm10: aqiInsight?.pollutants?.pm10,
+            o3: aqiResult.data.o3,
+            no2: aqiResult.data.no2,
+            co: aqiResult.data.co,
+          },
+          source: aqiResult.source,
+        } : null,
+
+        // NEW: Disease risk assessment
+        riskAssessment: riskAssessment ? {
+          overallRiskLevel: riskAssessment.overallRiskLevel,
+          diseases: riskAssessment.diseases,
+          disclaimer: riskAssessment.disclaimer,
+        } : null,
+
+        areaOutlook,
+
+        // NEW (Brain v1): additive area/community intelligence object.
+        brain,
+
+        // Legacy advisories format (for backward compatibility)
+        advisories: areaOutlook
+          .filter((item) => item.kind === 'forecast' && item.level !== 'low')
+          .map((item) => ({
+            disease: item.disease,
+            severity: item.level,
+            summary: item.summary,
+            recommendation: 'Follow official health guidance and seek care for symptoms that persist or worsen.',
+            source: item.source,
+            riskLevel: item.level,
+            confidence: item.confidence,
+          })),
+
+        outbreaks,
+        whoAlerts,
+
+        // Real, attributed data sources actually used in this response. Official
+        // outbreak confirmation comes only from NCDC/WHO via verified_reports.
+        sources: [
+          ...(weatherResult ? [{ name: weatherResult.source, url: sourceUrl(weatherResult.source), category: 'weather' }] : []),
+          ...(aqiResult ? [{ name: aqiResult.source, url: sourceUrl(aqiResult.source), category: 'air_quality' }] : []),
+          ...(riskForecast.length > 0 ? [{ name: 'MedGuard forecast model (NCDC data + climate)', url: 'https://ncdc.gov.ng/diseases/sitreps', category: 'model' }] : []),
+          { name: 'WHO Disease Outbreak News', url: 'https://www.who.int/emergencies/disease-outbreak-news', category: 'official' },
+          { name: 'Nigeria CDC (NCDC)', url: 'https://ncdc.gov.ng/', category: 'official' },
+          { name: 'Africa CDC', url: 'https://africacdc.org/', category: 'official' },
+          { name: 'Community check-ins (anonymous)', url: '', category: 'community' },
+        ],
+
+        meta: {
+          version: 'edge-v2',
+          note: 'Intel with environmental context, active MedGuard projections, and official-source report relay',
+          disclaimer: HEALTH_DISCLAIMER,
+          dataFreshness: {
+            weather: weatherResult ? 'live' : 'unavailable',
+            aqi: aqiResult ? 'live' : 'unavailable',
+            outbreaks: 'official_only',
+            whoAlerts: whoAlerts.length > 0 ? 'live' : 'none_relevant',
+            riskAssessment: riskAssessment ? 'computed' : 'unavailable',
+            riskForecast: riskForecast.length > 0 ? 'recent' : 'unavailable',
+          },
         },
-        forecast: forecastData,
-        source: weatherResult.source,
-      } : null,
-      
-      // NEW: Air Quality data with health-first AQI calculation
-      // AQI is computed from pollutant concentrations using "worst pollutant" approach
-      // Priority: PM2.5 > PM10 > CO > NO₂ (see risk-engine.ts for details)
-      airQuality: aqiResult ? {
-        aqi: aqiResult.data.aqi,
-        insight: aqiInsight,
-        // Keep a lightweight pollutant object for UI convenience.
-        // PM2.5/PM10 include status so the app can show health-oriented badges.
-        pollutants: {
-          pm2_5: aqiInsight?.pollutants?.pm2_5,
-          pm10: aqiInsight?.pollutants?.pm10,
-          o3: aqiResult.data.o3,
-          no2: aqiResult.data.no2,
-          co: aqiResult.data.co,
-        },
-        source: aqiResult.source,
-      } : null,
-      
-      // NEW: Disease risk assessment
-      riskAssessment: riskAssessment ? {
-        overallRiskLevel: riskAssessment.overallRiskLevel,
-        diseases: riskAssessment.diseases,
-        disclaimer: riskAssessment.disclaimer,
-      } : null,
+      };
 
-      areaOutlook,
-
-      // NEW (Brain v1): additive area/community intelligence object.
-      brain,
-      
-      // Legacy advisories format (for backward compatibility)
-      advisories: areaOutlook
-        .filter((item) => item.kind === 'forecast' && item.level !== 'low')
-        .map((item) => ({
-          disease: item.disease,
-          severity: item.level,
-          summary: item.summary,
-          recommendation: 'Follow official health guidance and seek care for symptoms that persist or worsen.',
-          source: item.source,
-          riskLevel: item.level,
-          confidence: item.confidence,
-        })),
-      
-      outbreaks,
-      whoAlerts,
-      
-      // Real, attributed data sources actually used in this response. Official
-      // outbreak confirmation comes only from NCDC/WHO via verified_reports.
-      sources: [
-        ...(weatherResult ? [{ name: weatherResult.source, url: sourceUrl(weatherResult.source), category: 'weather' }] : []),
-        ...(aqiResult ? [{ name: aqiResult.source, url: sourceUrl(aqiResult.source), category: 'air_quality' }] : []),
-        ...(riskForecast.length > 0 ? [{ name: 'MedGuard forecast model (NCDC data + climate)', url: 'https://ncdc.gov.ng/diseases/sitreps', category: 'model' }] : []),
-        { name: 'WHO Disease Outbreak News', url: 'https://www.who.int/emergencies/disease-outbreak-news', category: 'official' },
-        { name: 'Nigeria CDC (NCDC)', url: 'https://ncdc.gov.ng/', category: 'official' },
-        { name: 'Africa CDC', url: 'https://africacdc.org/', category: 'official' },
-        { name: 'Community check-ins (anonymous)', url: '', category: 'community' },
-      ],
-
-      meta: {
-        version: 'edge-v2',
-        note: 'Intel with environmental context, active MedGuard projections, and official-source report relay',
-        disclaimer: HEALTH_DISCLAIMER,
-        dataFreshness: {
-          weather: weatherResult ? 'live' : 'unavailable',
-          aqi: aqiResult ? 'live' : 'unavailable',
-          outbreaks: 'official_only',
-          whoAlerts: whoAlerts.length > 0 ? 'live' : 'none_relevant',
-          riskAssessment: riskAssessment ? 'computed' : 'unavailable',
-          riskForecast: riskForecast.length > 0 ? 'recent' : 'unavailable',
-        },
-      },
+      logIntel('response_built', {
+        ok: true,
+        cached: admin ? true : false,
+        weather: weatherResult ? 'live' : 'unavailable',
+        aqi: aqiResult ? 'live' : 'unavailable',
+        outbreaks: outbreaks.length,
+        whoAlerts: whoAlerts.length,
+        riskAssessment: riskAssessment ? 'computed' : 'unavailable',
+        durationMs: elapsedMs(reqStart),
+      });
+      return { payload: response };
     };
 
-    // Upsert cache (best-effort) with 15 minute TTL
-    if (admin) {
-      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-      await admin
-        .from('intel_cache')
-        .upsert({
-          region_key: cacheKey,
-          scope: 'v2',
-          payload: response,
-          expires_at: expiresAt,
-        });
+    // Single-flight + shared cache: concurrent requests for the same area share
+    // one upstream build, and the area-only payload (never personalBrain) is
+    // persisted in edge_response_cache for 15 minutes.
+    const areaResult = await withResponseCache(cacheStore, intelCacheKey, cacheOptions, buildAreaResponse);
+    const areaPayload = areaResult.payload as Record<string, unknown>;
+    const responseWithPersonal = await attachPersonalBrain(areaPayload, req, authUserId, state);
+    const hasPersonal = Boolean((responseWithPersonal as { personalBrain?: unknown }).personalBrain);
+    if (areaResult.cache !== 'miss') {
+      logIntel('cache_hit', {
+        scope: 'v2',
+        preciseLocation: usePreciseCoords,
+        cache: areaResult.cache,
+        durationMs: elapsedMs(reqStart),
+      });
     }
-
-    logIntel('response_built', {
-      ok: true,
-      cached: admin ? true : false,
-      weather: weatherResult ? 'live' : 'unavailable',
-      aqi: aqiResult ? 'live' : 'unavailable',
-      outbreaks: outbreaks.length,
-      whoAlerts: whoAlerts.length,
-      riskAssessment: riskAssessment ? 'computed' : 'unavailable',
-      durationMs: elapsedMs(reqStart),
+    return jsonResponse(responseWithPersonal, {
+      headers: intelCacheHeaders(areaResult.cache, hasPersonal),
     });
-    const responseWithPersonal = await attachPersonalBrain(
-      response as unknown as Record<string, unknown>,
-      req,
-      authUserId,
-      state,
-    );
-    return jsonResponse(responseWithPersonal);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     logIntel('response_failed', { ok: false, message: msg });

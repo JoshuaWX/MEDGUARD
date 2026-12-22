@@ -1,4 +1,5 @@
 import { invokeEdgeFunction } from './edge';
+import { readPublicCache, writePublicCache } from './publicCache';
 
 export type GeographicRelevance = 'lga_in_scope' | 'state_in_scope' | 'state_in_scope_lga_unknown' | 'not_in_scope';
 export type UrgencyOutcome = 'monitor_and_follow_guide' | 'same_day_care' | 'urgent_now' | 'emergency';
@@ -158,10 +159,60 @@ export const emptyUrgencyAnswers = (): CholeraUrgencyAnswers => ({
   bloodInStool: false,
 });
 
-export async function fetchReviewedWarnings(state: string, lga: string | null, includeTraining = true) {
-  return invokeEdgeFunction<WarningResponse>('public-cholera-pathway', {
-    action: 'warnings', state, lga, locale: 'en', includeTraining,
-  }, { timeout: 20_000, retries: 1 });
+// Public read-through cache for reviewed warnings and response points. Both are
+// non-personal, change rarely, and are fetched on every app open/area change.
+// Fresh for 5 minutes; the server edge cache is 60s/300s respectively.
+const WARNINGS_CACHE_NAMESPACE = 'cholera-warnings-v1';
+const RESPONSE_POINTS_CACHE_NAMESPACE = 'cholera-response-points-v1';
+const WARNINGS_CACHE_FRESH_MS = 2 * 60 * 1000;
+const RESPONSE_POINTS_CACHE_FRESH_MS = 10 * 60 * 1000;
+
+const inFlight = new Map<string, Promise<{ data: any; error: Error | null }>>();
+
+function areaCacheId(state: string, lga: string | null, includeTraining: boolean) {
+  return `${state.trim().toLowerCase()}|${(lga ?? '').trim().toLowerCase()}|${includeTraining ? 'with-training' : 'published-only'}`;
+}
+
+async function cachedPublicRead<T>(options: {
+  namespace: string;
+  id: string;
+  freshForMs: number;
+  force?: boolean;
+  load: () => Promise<{ data: T | null; error: Error | null }>;
+}): Promise<{ data: T | null; error: Error | null }> {
+  const { namespace, id, freshForMs, force, load } = options;
+  if (!force) {
+    const cached = await readPublicCache<T>(namespace, id, freshForMs);
+    if (cached?.fresh) return { data: cached.data, error: null };
+  }
+  const key = `${namespace}:${id}`;
+  const pending = inFlight.get(key);
+  if (pending) return pending as Promise<{ data: T | null; error: Error | null }>;
+  const request = load()
+    .then(async (result) => {
+      if (result.data) await writePublicCache(namespace, id, result.data);
+      return result;
+    })
+    .finally(() => inFlight.delete(key));
+  inFlight.set(key, request);
+  return request;
+}
+
+export async function fetchReviewedWarnings(
+  state: string,
+  lga: string | null,
+  includeTraining = true,
+  options?: { force?: boolean },
+) {
+  return cachedPublicRead<WarningResponse>({
+    namespace: WARNINGS_CACHE_NAMESPACE,
+    id: areaCacheId(state, lga, includeTraining),
+    freshForMs: WARNINGS_CACHE_FRESH_MS,
+    force: options?.force,
+    load: () => invokeEdgeFunction<WarningResponse>('public-cholera-pathway', {
+      action: 'warnings', state, lga, locale: 'en', includeTraining,
+    }, { timeout: 20_000, retries: 1 }),
+  });
 }
 
 export async function runCholeraUrgencyCheck(answers: CholeraUrgencyAnswers) {
@@ -171,10 +222,21 @@ export async function runCholeraUrgencyCheck(answers: CholeraUrgencyAnswers) {
   return { assessment: result.data?.assessment ?? null, error: result.error };
 }
 
-export async function fetchVerifiedResponsePoints(state: string, lga: string | null, includeTraining = true) {
-  return invokeEdgeFunction<ResponsePointResponse>('public-cholera-pathway', {
-    action: 'response_points', state, lga, includeTraining,
-  }, { timeout: 20_000, retries: 1 });
+export async function fetchVerifiedResponsePoints(
+  state: string,
+  lga: string | null,
+  includeTraining = true,
+  options?: { force?: boolean },
+) {
+  return cachedPublicRead<ResponsePointResponse>({
+    namespace: RESPONSE_POINTS_CACHE_NAMESPACE,
+    id: areaCacheId(state, lga, includeTraining),
+    freshForMs: RESPONSE_POINTS_CACHE_FRESH_MS,
+    force: options?.force,
+    load: () => invokeEdgeFunction<ResponsePointResponse>('public-cholera-pathway', {
+      action: 'response_points', state, lga, includeTraining,
+    }, { timeout: 20_000, retries: 1 }),
+  });
 }
 
 export async function createCareHandoff(input: {

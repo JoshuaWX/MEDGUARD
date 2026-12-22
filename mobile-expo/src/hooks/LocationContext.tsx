@@ -12,6 +12,11 @@ import { captureOperationalError } from '../services/sentry';
 
 const FOREGROUND_TIME_MS = 60_000;
 const FOREGROUND_DISTANCE_M = 50;
+// The foreground watcher can fire every 50m; each confirmLocation() calls
+// verify-location. Throttle server verification so one user cannot spam the
+// edge function + rate limiter (the server also enforces 20/min).
+const VERIFY_MIN_INTERVAL_MS = 60_000;
+const VERIFY_MIN_DISTANCE_M = 250;
 export type LocationData = DeviceLocation;
 export interface GeocodedLocation { address: string | null; state: string | null; city: string | null; country: string | null; region: string | null; }
 export interface AlertArea { state: string; source: 'gps' | 'manual'; updatedAt: string | null; }
@@ -44,6 +49,7 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
   const [isTracking, setIsTracking] = useState(false); const [isOnline, setIsOnline] = useState(true);
   const watcher = useRef<Location.LocationSubscription | null>(null); const mounted = useRef(true);
   const activeUserId = useRef<string | null>(null); const observationRevision = useRef(0); const appState = useRef<AppStateStatus>(AppState.currentState);
+  const lastVerifiedAt = useRef(0); const lastVerifiedPoint = useRef<{ latitude: number; longitude: number } | null>(null);
 
   const stopWatching = useCallback(() => { watcher.current?.remove(); watcher.current = null; if (mounted.current) setIsTracking(false); }, []);
   const clearLocationState = useCallback(async (id?: string | null) => {
@@ -65,12 +71,21 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
     setBackgroundPermissionStatus(background.status);
     setBackgroundPermissionCanAskAgain(background.canAskAgain);
   }, []);
-  const confirmLocation = useCallback(async (point: LocationData) => {
+  const confirmLocation = useCallback(async (point: LocationData, force = false) => {
     const id = activeUserId.current; if (!id || sessionTrust !== 'verified' || !locationSharingEnabled || !isOnline) return;
+    const nowMs = Date.now();
+    if (!force) {
+      const elapsed = nowMs - lastVerifiedAt.current;
+      const last = lastVerifiedPoint.current;
+      const movedMeters = last ? Math.hypot((point.latitude - last.latitude) * 111_320, (point.longitude - last.longitude) * 111_320 * Math.cos((point.latitude * Math.PI) / 180)) : Infinity;
+      if (elapsed < VERIFY_MIN_INTERVAL_MS && movedMeters < VERIFY_MIN_DISTANCE_M) return;
+    }
     const revision = ++observationRevision.current;
     try {
       const confirmed = await verifyAndPersistLocation(point);
       if (!mounted.current || id !== activeUserId.current || revision !== observationRevision.current) return;
+      lastVerifiedAt.current = Date.now();
+      lastVerifiedPoint.current = { latitude: point.latitude, longitude: point.longitude };
       const geo = { address: confirmed.address, state: confirmed.state, city: null, country: 'Nigeria', region: confirmed.state };
       setGeocoded(geo); setAlertArea({ state: confirmed.state, source: 'gps', updatedAt: confirmed.observedAt }); await writeConfirmedLocationCache(id, confirmed);
     } catch (err) {
@@ -98,7 +113,7 @@ export const LocationProvider: React.FC<React.PropsWithChildren> = ({ children }
         if (!lastKnown) { if (mounted.current) setError(locationFailureMessage('unavailable')); return null; }
         position = lastKnown;
       }
-      const point = toPoint(position); if (mounted.current) setLocation(point); if (locationSharingEnabled) void confirmLocation(point); return point;
+      const point = toPoint(position); if (mounted.current) setLocation(point); if (locationSharingEnabled) void confirmLocation(point, true); return point;
     } catch { if (mounted.current) setError(locationFailureMessage('unavailable')); return null; } finally { if (mounted.current) setLoading(false); }
   }, [confirmLocation, locationSharingEnabled, permissionStatus, requestPermission]);
   const startWatching = useCallback(async () => {

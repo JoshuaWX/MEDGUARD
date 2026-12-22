@@ -8,6 +8,7 @@
     "weather",
     "airQuality",
     "riskAssessment",
+    "areaOutlook",
     "brain",
     "advisories",
     "outbreaks",
@@ -34,7 +35,8 @@
     "aqi",
     "outbreaks",
     "whoAlerts",
-    "riskAssessment"
+    "riskAssessment",
+    "riskForecast"
   ],
   "riskAssessment": [
     "overallRiskLevel",
