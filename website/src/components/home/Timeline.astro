@@ -1,0 +1,150 @@
+---
+import ResponsiveImage from '../ResponsiveImage.astro';
+const stages = [
+  { title: 'Warning loaded', chip: 'Historical replay', text: 'The app loads the 2017 Kwara cholera report from WHO as a dated training warning. It names the five LGAs in the report: Asa, Ilorin East, Ilorin South, Ilorin West and Moro.', slug: 'nurse-child', alt: 'A nurse attending to a child in a clinic' },
+  { title: 'Area checked', chip: 'Training replay', text: 'In this training replay, a household picks its LGA and sees whether the 2017 warning covers it. If a place is not named, the app says it does not know. It never says the area is safe.', slug: 'rural-home', alt: 'A mother and child outside a rural home' },
+  { title: 'Guide read', chip: 'Training guide', text: 'The training guide sits with the replay warning. It lists prevention steps, what to do now, danger signs and when to seek care, with the source and the expiry date.', slug: 'mother-baby-bw', alt: 'A mother laughing with her baby' },
+  { title: 'Danger signs checked', chip: 'Fixed rules', text: 'In this training replay, four questions about the person’s symptoms lead to a clear urgency level. The app also explains that these symptoms can have other causes.', slug: 'water-pills', alt: 'A person holding a glass of water and medication' },
+  { title: 'Place of care chosen', chip: 'Training service', text: 'In a live pilot, the app will show places whose cholera service has been confirmed, and other nearby clinics or pharmacies will stay listed as unverified. In this training replay, only the simulated training response point is shown.', slug: 'pharmacist', alt: 'A pharmacist in a pharmacy' },
+  { title: 'Referral acknowledged', chip: 'Training response point', text: 'With consent, a short referral goes to the training response point and is marked as received. The response point is simulated for training. No real patient or clinic is involved.', slug: 'doctor-patient', alt: 'A clinician talking with a patient at a desk' },
+];
+const stagesData = JSON.stringify(stages.map(({ title, chip, text }) => ({ title, chip, text })));
+---
+<section class="timeline panel panel--mist" id="replay" aria-labelledby="timeline-title">
+  <div class="shell">
+    <header class="timeline__head" data-reveal>
+      <span class="eyebrow">The 2017 Kwara replay</span>
+      <h2 id="timeline-title">One warning, from start to finish</h2>
+      <p>Follow the 2017 Kwara cholera warning through the app, step by step. This is a training replay, not a live alert.</p>
+    </header>
+
+    <div class="timeline__layout" data-timeline data-stages={stagesData}>
+      <div class="timeline__stages" role="tablist" aria-label="Replay stages" aria-orientation="vertical">
+        {stages.map((stage, index) => (
+          <button
+            class="timeline__stage-btn"
+            type="button"
+            role="tab"
+            id={`timeline-tab-${index}`}
+            aria-controls="timeline-panel"
+            aria-selected={index === 0 ? 'true' : 'false'}
+            tabindex={index === 0 ? 0 : -1}
+            data-stage={index}
+          >
+            <span class="timeline__stage-dot" aria-hidden="true"></span>
+            {stage.title}
+          </button>
+        ))}
+      </div>
+      <div class="timeline__visual">
+        <div class="timeline__card" id="timeline-panel" role="tabpanel" aria-labelledby="timeline-tab-0">
+          <div class="timeline__card-media" aria-hidden="true">
+            {stages.map((stage, index) => (
+              <img
+                class={index === 0 ? 'is-active' : undefined}
+                src={`/media/opt/${stage.slug}-1024.jpg`}
+                srcset={`/media/opt/${stage.slug}-640.jpg 640w, /media/opt/${stage.slug}-1024.jpg 1024w, /media/opt/${stage.slug}-1600.jpg 1600w`}
+                sizes="(max-width: 960px) 100vw, 56vw"
+                alt=""
+                width="1024"
+                height="683"
+                loading={index === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                data-stage-img={index}
+              />
+            ))}
+          </div>
+          <div class="timeline__card-scrim" aria-hidden="true"></div>
+          <div class="timeline__card-copy">
+            <span class="timeline__chip" data-stage-chip>{stages[0].chip}</span>
+            <h3 class="timeline__card-title" data-stage-title>{stages[0].title}</h3>
+            <p class="timeline__card-text" data-stage-text>{stages[0].text}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline__mobile">
+      {stages.map((stage) => (
+        <article class="timeline__mcard" data-reveal>
+          <div class="timeline__card-media" aria-hidden="true">
+            <ResponsiveImage slug={stage.slug} alt="" sizes="(max-width: 960px) 100vw, 50vw" />
+          </div>
+          <div class="timeline__card-scrim" aria-hidden="true"></div>
+          <div class="timeline__card-copy">
+            <span class="timeline__chip">{stage.chip}</span>
+            <h3 class="timeline__card-title">{stage.title}</h3>
+            <p class="timeline__card-text">{stage.text}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+    <p class="timeline__disclaimer">This is a historical training replay from 2017. The response point is simulated for training and is not a real partner.</p>
+  </div>
+</section>
+
+<script>
+  const timeline = document.querySelector<HTMLElement>('[data-timeline]');
+  if (timeline) {
+    const stages = JSON.parse(timeline.dataset.stages ?? '[]') as { title: string; chip: string; text: string }[];
+    const tabs = [...timeline.querySelectorAll<HTMLButtonElement>('.timeline__stage-btn')];
+    const images = [...timeline.querySelectorAll<HTMLImageElement>('[data-stage-img]')];
+    const chip = timeline.querySelector<HTMLElement>('[data-stage-chip]');
+    const title = timeline.querySelector<HTMLElement>('[data-stage-title]');
+    const text = timeline.querySelector<HTMLElement>('[data-stage-text]');
+    const panel = timeline.querySelector<HTMLElement>('#timeline-panel');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let current = 0;
+    let timer: number | undefined;
+
+    const select = (index: number, focus = false) => {
+      const stage = stages[index];
+      if (!stage) return;
+      current = index;
+      tabs.forEach((tab, i) => {
+        const active = i === index;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focus) tab.focus();
+      });
+      images.forEach((image, i) => image.classList.toggle('is-active', i === index));
+      panel?.setAttribute('aria-labelledby', `timeline-tab-${index}`);
+      if (chip) chip.textContent = stage.chip;
+      if (title) title.textContent = stage.title;
+      if (text) text.textContent = stage.text;
+    };
+    const stop = () => { if (timer) { window.clearInterval(timer); timer = undefined; } };
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => { stop(); select(index); });
+      tab.addEventListener('keydown', (event) => {
+        if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+          : (index + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        stop();
+        select(next, true);
+      });
+    });
+
+    if (!reduced.matches) {
+      const visual = timeline.querySelector<HTMLElement>('.timeline__visual');
+      let visible = false;
+      const start = () => {
+        if (timer || !visible) return;
+        timer = window.setInterval(() => select((current + 1) % stages.length), 4200);
+      };
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) start();
+        else stop();
+      }, { threshold: 0.35 });
+      if (visual) {
+        observer.observe(visual);
+        visual.addEventListener('pointerenter', stop);
+        visual.addEventListener('pointerleave', start);
+      }
+      tabs[0]?.parentElement?.addEventListener('focusin', stop);
+    }
+  }
+</script>

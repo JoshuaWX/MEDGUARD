@@ -2,16 +2,69 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 ---
-<BaseLayout title="How it works" description="How MedGuard connects a reviewed warning to exact area relevance, a versioned action guide, deterministic urgency, verified care, and a consented referral.">
-  <PageHero eyebrow="How it works" title="One warning. One accountable path to care." description="The first training pathway starts with cholera in Kwara and keeps public information, personal wellness, research output, and clinical care in their proper places." />
-  <section class="section section--white"><div class="shell process-list">
-    <article class="process-step"><div><h2>Start with reviewed evidence</h2><p>A public warning needs a source, publisher, evidence type, named reviewer, versioned action guide, exact state/LGA scope, approval time, and expiry. Weather, a personal check-in, or a model cannot publish it.</p></div></article>
-    <article class="process-step"><div><h2>Say exactly where the claim applies</h2><p>MedGuard can use a chosen LGA to explain relevance without claiming that a state-wide notice confirmed disease in that LGA. “No current warning” never means “your area is safe.”</p></div></article>
-    <article class="process-step"><div><h2>Keep action with the warning</h2><p>The current action-guide version carries reviewed prevention, immediate-care, danger-sign, escalation, and source information. Older guidance does not silently replace it.</p></div></article>
-    <article class="process-step"><div><h2>Let fixed rules own urgency</h2><p>The cholera training check returns normal monitoring, same-day care, urgent care, or emergency help. It explains that symptoms can have several causes. AI can explain but cannot diagnose or lower the result.</p></div></article>
-    <article class="process-step"><div><h2>Verify capability, not just a map pin</h2><p>A response point appears as prepared only while a partner has confirmed the relevant cholera service and availability. Generic map results remain unverified nearby options.</p></div></article>
-    <article class="process-step"><div><h2>Ask before sharing</h2><p>A verified account may consent to a minimal, expiring care handoff. It excludes unrelated My Health records and becomes useful only when the receiving response point acknowledges it.</p></div></article>
-  </div></section>
-  <section class="section section--mist"><div class="shell section-head"><span class="eyebrow">Training before live use</span><h2>The 2017 Kwara replay tests the whole chain without inventing a current emergency.</h2><p>Clinical review, a qualified response partner, verified destinations, safeguarding, and data-protection review are required before a live community pilot.</p><a class="button button--primary" href="/#prototype">See the training prototype</a></div></section>
-  <section class="section section--dark"><div class="shell section-head"><span class="eyebrow">Reach follows field evidence</span><h2>Android works now. SMS and USSD stay off until a real pilot is ready.</h2><p>Interviews will determine whether people prefer SMS, USSD, WhatsApp, radio, or worker-assisted delivery. The selected channel still needs consent, funding, delivery monitoring, and response ownership.</p><a class="button button--ghost" href="/#inquiry">Explore a pilot</a></div></section>
+<BaseLayout
+  title="How MedGuard works | From warning to care"
+  description="How MedGuard turns a reviewed cholera warning into steps that fit your area, a simple care check and a referral you choose to send."
+>
+  <PageHero
+    eyebrow="How it works"
+    title="One warning, one clear route to care."
+    description="MedGuard starts with cholera in Kwara. It keeps public warnings, personal health notes, research and medical care in separate places, and tells you which one you are looking at."
+    image="bp-check"
+    imageAlt="Community health workers checking a person’s blood pressure at an outreach session"
+  />
+  <section class="section panel panel--soft">
+    <div class="shell">
+      <header class="section-head" data-reveal>
+        <span class="eyebrow">The steps</span>
+        <h2>Six steps, each with a clear owner.</h2>
+      </header>
+      <div class="process-list">
+        <article class="process-step" data-reveal>
+          <h2>Start with a reviewed warning</h2>
+          <p>A public warning needs a source, a publisher, the type of evidence, the name of the reviewer, a versioned action guide, the exact state and LGA it covers, the time it was approved and the date it expires. Weather data, a personal check-in or a model cannot publish a warning.</p>
+        </article>
+        <article class="process-step" data-reveal data-reveal-delay="1">
+          <h2>Say exactly where it applies</h2>
+          <p>MedGuard uses your LGA to tell you whether a warning covers your area. It does not claim that a state-wide notice proves disease is in your LGA. If there is no warning, the app says it has no reviewed warning. It never says your area is safe.</p>
+        </article>
+        <article class="process-step" data-reveal>
+          <h2>Keep the action guide with the warning</h2>
+          <p>The current guide lists how to prevent illness, what to do now, the danger signs, when to seek care and the source. An older guide never replaces the current one without a note.</p>
+        </article>
+        <article class="process-step" data-reveal data-reveal-delay="1">
+          <h2>Let fixed rules decide urgency</h2>
+          <p>The cholera care check gives one of four answers: keep watching, see a doctor today, go to urgent care or get emergency help. It explains that symptoms can have other causes. AI can explain the result but cannot diagnose or lower the level of care.</p>
+        </article>
+        <article class="process-step" data-reveal>
+          <h2>Check the service, not just the pin</h2>
+          <p>Before a live pilot, a clinic or pharmacy will be shown as ready only while a partner has confirmed it offers the right cholera service and is open. Other places from the map are shown as unverified. In the current training build, only the simulated training response point is shown.</p>
+        </article>
+        <article class="process-step" data-reveal data-reveal-delay="1">
+          <h2>Ask before sharing</h2>
+          <p>A signed-in user can agree to send a short referral that expires. It leaves out unrelated health records. In a live pilot, it only helps when the receiving clinic or pharmacy confirms it got the referral. In the training build, the referral goes to a simulated training response point.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section class="section panel panel--mist">
+    <div class="shell section-head" data-reveal>
+      <span class="eyebrow">Training before live use</span>
+      <h2>The 2017 Kwara replay tests the full route without inventing a current emergency.</h2>
+      <p>Before a live community pilot, we need clinical review, a qualified response partner, checked response points, safeguarding plans and a data protection review.</p>
+      <div class="pilot-contact__actions">
+        <a class="button button--primary" href="/#prototype">See the training prototype <span class="button__arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+  <section class="section panel panel--deep">
+    <div class="shell section-head" data-reveal>
+      <span class="eyebrow">Channels follow field evidence</span>
+      <h2>Android works now. SMS and USSD stay off until a real pilot is ready.</h2>
+      <p>Interviews will show whether people prefer SMS, USSD, WhatsApp, radio or help from a health worker. Any channel we pick still needs consent, funding, delivery checks and a partner who owns the response.</p>
+      <div class="pilot-contact__actions">
+        <a class="button button--bright" href="/#inquiry" data-inquiry-topic="pilot">Explore a pilot <span class="button__arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
 </BaseLayout>

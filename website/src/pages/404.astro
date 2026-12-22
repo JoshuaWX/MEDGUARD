@@ -1,8 +1,15 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PageHero from '../components/PageHero.astro';
 ---
-<BaseLayout title="Page not found" description="The requested MedGuard page could not be found.">
-  <PageHero eyebrow="404" title="That signal could not be found." description="The page may have moved, or the link may be incomplete." />
-  <section class="section section--white"><div class="shell"><a class="button button--primary" href="/">Return home</a></div></section>
+<BaseLayout title="Page not found | MedGuard" description="The MedGuard page you asked for could not be found." headerOverlay={false}>
+  <section class="panel panel--light">
+    <div class="shell not-found">
+      <div>
+        <span class="eyebrow">404</span>
+        <h1>We could not find that page.</h1>
+        <p>The page may have moved, or the link may be incomplete.</p>
+        <a class="button button--primary" href="/">Go to the homepage <span class="button__arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
 </BaseLayout>

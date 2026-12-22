@@ -1,0 +1,27 @@
+---
+const cards = [
+  { title: 'It does not diagnose', text: 'MedGuard cannot tell you what illness someone has, prescribe medicine or replace a doctor or nurse.' },
+  { title: 'No warning does not mean safe', text: 'If there is no warning, or a warning has expired, that does not mean illness is absent.' },
+  { title: 'Emergencies need help now', text: 'In Nigeria, call 112 for a life-threatening emergency and get medical help straight away.' },
+];
+---
+<section class="section panel panel--mist" id="safety" aria-labelledby="safety-title">
+  <div class="shell">
+    <div class="safety__head" data-reveal>
+      <span class="eyebrow">Safety</span>
+      <h2 id="safety-title">What MedGuard will not do</h2>
+    </div>
+    <div class="safety__grid">
+      {cards.map((card, index) => (
+        <article class="safety-card" data-reveal data-reveal-delay={String(index)}>
+          <span class="safety-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.6-3 7.8-7 9.5-4-1.7-7-4.9-7-9.5V6l7-3Z"/></svg>
+          </span>
+          <h3>{card.title}</h3>
+          <p>{card.text}</p>
+        </article>
+      ))}
+    </div>
+    <a class="button button--soft" href="/safety">Read how we handle safety <span class="button__arrow" aria-hidden="true">→</span></a>
+  </div>
+</section>

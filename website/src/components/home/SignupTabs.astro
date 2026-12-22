@@ -1,0 +1,83 @@
+---
+import ResponsiveImage from '../ResponsiveImage.astro';
+import WaitlistForm from '../WaitlistForm.astro';
+import InquiryForm from '../InquiryForm.astro';
+---
+<section class="signup panel panel--light" id="waitlist" aria-label="Join the prototype or explore a pilot">
+  <span id="inquiry" class="sr-only">Explore a pilot</span>
+  <div class="shell">
+    <div class="signup__grid">
+      <div class="signup__media" data-reveal>
+        <ResponsiveImage slug="mother-child-street" alt="A mother and child walking together along a street" sizes="(max-width: 960px) 100vw, 38vw" />
+        <div class="signup__media-copy">
+          <h2>Try MedGuard and tell us what you think.</h2>
+          <p>We will email you when test builds and updates are ready. We do not ask for health details and we do not use marketing trackers.</p>
+        </div>
+      </div>
+      <div class="signup__card" data-reveal>
+        <div class="signup-tabs" role="tablist" aria-label="Choose how to get involved" data-signup-tabs>
+          <button class="signup-tab" type="button" role="tab" id="signup-tab-waitlist" aria-selected="true" aria-controls="signup-panel-waitlist" tabindex="0" data-signup-tab="0">Join the prototype</button>
+          <button class="signup-tab" type="button" role="tab" id="signup-tab-inquiry" aria-selected="false" aria-controls="signup-panel-inquiry" tabindex="-1" data-signup-tab="1">Explore a pilot</button>
+        </div>
+        <div class="signup-panel" id="signup-panel-waitlist" role="tabpanel" aria-labelledby="signup-tab-waitlist" data-signup-panel="0">
+          <h3>Join the prototype waitlist</h3>
+          <p>Get an email when a new test build is ready and when testing starts. No health questions. No marketing trackers.</p>
+          <WaitlistForm />
+        </div>
+        <div class="signup-panel" id="signup-panel-inquiry" role="tabpanel" aria-labelledby="signup-tab-inquiry" data-signup-panel="1" hidden>
+          <h3>Ask about a pilot or share an idea</h3>
+          <p>Tell us about a Kwara community, a clinical review, a response service or a research idea. Please do not include symptoms, diagnoses, medical records or anyone else’s personal details.</p>
+          <InquiryForm />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const tabsGroup = document.querySelector<HTMLElement>('[data-signup-tabs]');
+  if (tabsGroup) {
+    const tabs = [...tabsGroup.querySelectorAll<HTMLButtonElement>('[data-signup-tab]')];
+    const panels = [...document.querySelectorAll<HTMLElement>('[data-signup-panel]')];
+    const select = (index: number, focus = false) => {
+      tabs.forEach((tab, i) => {
+        const active = i === index;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focus) tab.focus();
+      });
+      panels.forEach((panel, i) => { panel.hidden = i !== index; });
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => select(index));
+      tab.addEventListener('keydown', (event) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+          : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        select(next, true);
+      });
+    });
+    const sync = () => {
+      if (location.hash === '#inquiry') select(1);
+      else if (location.hash === '#waitlist') select(0);
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    document.querySelectorAll<HTMLElement>('[data-inquiry-topic]').forEach((trigger) => {
+      trigger.addEventListener('click', () => select(1));
+    });
+
+    // If someone used the top subscribe strip, carry their email into the waitlist form.
+    // A direct link to the inquiry tab always wins over the saved email.
+    try {
+      const saved = sessionStorage.getItem('medguard:subscribe-email');
+      const emailInput = document.querySelector<HTMLInputElement>('#waitlist-email');
+      if (saved && emailInput && !emailInput.value && location.hash !== '#inquiry') {
+        emailInput.value = saved;
+        if (location.hash !== '#waitlist') select(0);
+        sessionStorage.removeItem('medguard:subscribe-email');
+      }
+    } catch { /* storage unavailable */ }
+  }
+</script>

@@ -1,21 +1,33 @@
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
+// The homepage is composed of section components; check every file that renders on it.
+const readHomepage = async () => {
+  const sectionDir = new URL('../src/components/home/', import.meta.url);
+  const sections = (await readdir(sectionDir)).filter((name) => name.endsWith('.astro')).sort();
+  const parts = await Promise.all([
+    read('../src/pages/index.astro'),
+    read('../src/components/PrototypeDownload.astro'),
+    ...sections.map((name) => read(`../src/components/home/${name}`)),
+  ]);
+  return parts.join('\n');
+};
+
 test('homepage explains the complete warning-to-care training pathway', async () => {
-  const homepage = `${await read('../src/pages/index.astro')}\n${await read('../src/components/ProductShowcase.astro')}`;
+  const homepage = await readHomepage();
   const required = [
     'Starting with cholera in Kwara',
     'From a health warning',
     'to the right care.',
-    'MedGuard closes the gap between an infectious-disease warning and appropriate care.',
+    'MedGuard is an Android app being built in Nigeria.',
     'Historical Android training prototype',
     'See the training prototype',
     'Explore a pilot',
     'Share a suggestion',
-    'Prototype · Awareness only · Not diagnosis',
+    'Prototype. Awareness only. Not diagnosis.',
     'Implemented locally',
     'Required before live use',
     '15 discovery interviews',
@@ -31,7 +43,7 @@ test('homepage explains the complete warning-to-care training pathway', async ()
 });
 
 test('homepage does not make prohibited unqualified claims', async () => {
-  const homepage = (await read('../src/pages/index.astro')).toLowerCase();
+  const homepage = (await readHomepage()).toLowerCase();
   const prohibited = [
     'predicts outbreaks',
     'best solution',
@@ -53,7 +65,7 @@ test('the Android prototype download is clearly labelled and uses the approved e
   assert.match(download, /Download Android prototype/);
   assert.match(download, /Android APK/);
   assert.match(download, /Google Drive/);
-  assert.match(download, /Prototype · Awareness only · Not diagnosis/);
+  assert.match(download, /Prototype\. Awareness only\. Not diagnosis\./);
   assert.match(download, /https:\/\/drive\.google\.com\/drive\/folders\/1_7eQvcWuw3TwA6MQvGofCgl22solBN65/);
   assert.match(download, /rel="noopener noreferrer"/);
   assert.match(layout, /operatingSystem: 'Android'/);
@@ -78,9 +90,9 @@ test('inquiry UI warns against sharing health information', async () => {
 });
 
 test('evidence facts stay dated, sourced and separate from MedGuard impact', async () => {
-  const evidence = await read('../src/components/EvidencePanel.astro');
-  for (const phrase of ['41%', '27%', '10,837', '2024', 'World Bank / ITU', 'GSMA', 'WHO situation report', 'not MedGuard activity, forecasts or impact results']) {
-    assert.match(evidence, new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const evidence = await read('../src/components/home/WhyPanel.astro');
+  for (const phrase of ["count: '41'", "count: '27'", '10,837', '2024', 'World Bank and ITU', 'GSMA', 'WHO situation report', 'not MedGuard results']) {
+    assert.ok(evidence.includes(phrase), `Missing evidence fact: ${phrase}`);
   }
   assert.match(evidence, /data\.worldbank\.org/);
   assert.match(evidence, /gsma\.com/);
@@ -152,5 +164,109 @@ test('pilot brief separates working code, validation, partners, and funding use'
   }
   for (const phrase of ['proven impact', 'funded by', 'partnered with', 'lives saved', 'predicts outbreaks', 'nationwide real-time alerts']) {
     assert.equal(pilot.includes(phrase), false, `Unsupported pilot claim found: ${phrase}`);
+  }
+});
+
+test('website copy uses plain sentences without dash or dot separators', async () => {
+  const files = [
+    '../src/pages/index.astro',
+    '../src/pages/how-it-works.astro',
+    '../src/pages/pilot.astro',
+    '../src/pages/safety.astro',
+    '../src/pages/privacy.astro',
+    '../src/pages/terms.astro',
+    '../src/pages/404.astro',
+    '../src/data/faq.ts',
+    '../src/layouts/BaseLayout.astro',
+    '../src/components/SiteHeader.astro',
+    '../src/components/SiteFooter.astro',
+    '../src/components/PageHero.astro',
+    '../src/components/PrototypeDownload.astro',
+    '../src/components/WaitlistForm.astro',
+    '../src/components/InquiryForm.astro',
+    '../src/components/home/Hero.astro',
+    '../src/components/home/WhyPanel.astro',
+    '../src/components/home/Steps.astro',
+    '../src/components/home/Timeline.astro',
+    '../src/components/home/Roadmap.astro',
+    '../src/components/home/AppShowcase.astro',
+    '../src/components/home/Partners.astro',
+    '../src/components/home/SafetyBand.astro',
+    '../src/components/home/Faq.astro',
+    '../src/components/home/SignupTabs.astro',
+  ];
+  for (const file of files) {
+    const source = await read(file);
+    for (const mark of ['\u2014', '\u2013', '\u00b7']) {
+      assert.equal(source.includes(mark), false, `Separator "${mark}" found in ${file}`);
+    }
+  }
+});
+
+test('why panel content stays visible without javascript', async () => {
+  const css = await read('../src/styles/global.css');
+  assert.doesNotMatch(css, /^\s*\.why__q\s*\{[^}]*opacity:\s*0;/m, 'Questions hide without js-motion');
+  assert.doesNotMatch(css, /^\s*\.why__closing \.wyw\s*\{[^}]*opacity:\s*0;/m, 'Closing line hides without js-motion');
+  assert.doesNotMatch(css, /^\s*\.why__stats\s*\{[^}]*opacity:\s*0;/m, 'Stats hide without js-motion');
+  assert.doesNotMatch(css, /^\s*\.wyw\s*\{[^}]*rgb\(255 255 255 \/ 22%\)/m, 'Heading words dim without js-motion');
+  assert.match(css, /html\.js-motion \.why__q\b/);
+  assert.match(css, /html\.js-motion \.why__closing \.wyw\b/);
+  assert.match(css, /html\.js-motion \.why__stats\b/);
+  assert.match(css, /html\.js-motion \.wyw\b/);
+});
+
+test('clinical review claims stay accurate for the training build', async () => {
+  const faq = await read('../src/data/faq.ts');
+  const safety = await read('../src/pages/safety.astro');
+  const pilot = await read('../src/pages/pilot.astro');
+  assert.doesNotMatch(faq, /clinicians have reviewed/i);
+  assert.match(faq, /needs? independent clinical review/i);
+  assert.doesNotMatch(safety, /reviewed care check/i);
+  assert.doesNotMatch(pilot, /reviewed urgent care route/i);
+});
+
+test('every replay stage and trust step names its training context', async () => {
+  const timeline = await read('../src/components/home/Timeline.astro');
+  const stageLines = timeline.split('\n').filter((line) => /^\s*\{\s*title:/.test(line));
+  assert.equal(stageLines.length, 6);
+  for (const line of stageLines) {
+    assert.match(line, /training|simulated/i, `Replay stage lacks training qualifier: ${line.slice(0, 60)}`);
+  }
+  const steps = await read('../src/components/home/Steps.astro');
+  assert.match(steps, /In a live pilot/i);
+  assert.match(steps, /simulated/i);
+  assert.doesNotMatch(steps, /verified response point/i);
+  const showcase = await read('../src/components/home/AppShowcase.astro');
+  assert.match(showcase, /training response point/i);
+});
+
+test('subscribe handoff clears stored email and does not override the inquiry tab', async () => {
+  const header = await read('../src/components/SiteHeader.astro');
+  const signup = await read('../src/components/home/SignupTabs.astro');
+  assert.match(header, /sessionStorage\.removeItem\('medguard:subscribe-email'\)/);
+  assert.match(header, /waitlistEmail\.focus\(/);
+  assert.doesNotMatch(header, /consent \?\? waitlistEmail/);
+  assert.match(signup, /location\.hash !== '#inquiry'/);
+});
+
+test('small screen stat counters wait until they are scrolled into view', async () => {
+  const why = await read('../src/components/home/WhyPanel.astro');
+  assert.match(why, /new IntersectionObserver/);
+  assert.doesNotMatch(why, /stats\?\.classList\.add\('is-visible'\);\s*countUp\(\);\s*return;/);
+});
+
+test('app showcase and steps use real app screenshots', async () => {
+  const showcase = await read('../src/components/home/AppShowcase.astro');
+  const steps = await read('../src/components/home/Steps.astro');
+  for (const name of ['app-home.png', 'app-updates.png', 'app-area.png', 'app-care.png', 'app-response.png']) {
+    assert.ok(showcase.includes(`/media/app/${name}`), `Missing real app screen in showcase: ${name}`);
+  }
+  assert.equal(showcase.includes('/prototype/'), false, 'Showcase still points at old prototype renders');
+  for (const name of ['app-updates.png', 'app-care-step2.png', 'app-response.png']) {
+    assert.ok(steps.includes(`/media/app/${name}`), `Missing real app screen in steps: ${name}`);
+  }
+  assert.equal(steps.includes('/prototype/'), false, 'Steps still point at old prototype renders');
+  for (const name of ['app-home.png', 'app-updates.png', 'app-area.png', 'app-care.png', 'app-care-step2.png', 'app-response.png']) {
+    await access(new URL(`../public/media/app/${name}`, import.meta.url));
   }
 });

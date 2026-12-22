@@ -1,0 +1,18 @@
+---
+interface Props {
+  slug: string;
+  alt: string;
+  sizes?: string;
+  class?: string;
+  loading?: 'lazy' | 'eager';
+  width?: number;
+  height?: number;
+}
+const { slug, alt, sizes = '(max-width: 700px) 100vw, 50vw', class: className, loading = 'lazy', width = 1600, height = 1067 } = Astro.props;
+const base = '/media/opt';
+const srcset = (ext: string) => `${base}/${slug}-640.${ext} 640w, ${base}/${slug}-1024.${ext} 1024w, ${base}/${slug}-1600.${ext} 1600w`;
+---
+<picture class={className}>
+  <source type="image/webp" srcset={srcset('webp')} sizes={sizes} />
+  <img src={`${base}/${slug}-1600.jpg`} srcset={srcset('jpg')} sizes={sizes} alt={alt} width={width} height={height} loading={loading} decoding="async" />
+</picture>

@@ -63,9 +63,25 @@ Future.txt
 mobile-expo/SETUP_REFERENCE.md
 prompt.txt
 
+# Pitch / presentation decks (kept out of the public repo; shared privately only)
+Presentation/
+medguard-presentation/
+*.pptx
+*.ppt
+*.potx
+*.pdf
+!docs/**/*.pdf
+!website/public/**/*.pdf
+
 # Snyk local rules
 .github/instructions/snyk_rules.instructions.md
 
 .vercel
 .env*
 !partner-console/.env.example
+
+# Raw website media sources (optimised derivatives live in website/public/media/opt)
+website/media/
+
+# Local Playwright MCP browser artifacts
+.playwright-mcp/

@@ -1,0 +1,34 @@
+---
+import ResponsiveImage from '../ResponsiveImage.astro';
+const cards = [
+  { title: 'Communities', slug: 'chw-team', alt: 'Community health workers meeting with residents in a village', copy: 'Help us understand local trust, language and access, and what makes the app useful day to day.' },
+  { title: 'Clinical reviewers', slug: 'clinic-weigh-baby', alt: 'A nurse weighing a baby in a clinic', copy: 'Check the guidance, the danger signs and when the app should send someone for care.' },
+  { title: 'Response partners', slug: 'pharmacy-chat', alt: 'A pharmacist speaking with a customer in a pharmacy', copy: 'Confirm what services you can offer, receive referrals and agree what happens if something goes wrong.' },
+];
+---
+<section class="partners panel panel--light" id="partners" aria-labelledby="partners-title">
+  <div class="shell">
+    <div class="partners__head" data-reveal>
+      <div>
+        <span class="eyebrow">Work with us</span>
+        <h2 id="partners-title">Who we need for a pilot</h2>
+      </div>
+      <a class="button button--dark" href="#inquiry">Explore a pilot <span class="button__arrow" aria-hidden="true">→</span></a>
+    </div>
+    <div class="partners__grid">
+      {cards.map((card, index) => (
+        <article class="partner-card" data-reveal data-reveal-delay={String(index)}>
+          <div class="partner-card__media">
+            <ResponsiveImage slug={card.slug} alt={card.alt} sizes="(max-width: 960px) 100vw, 33vw" />
+          </div>
+          <div class="partner-card__body">
+            <span class="partner-card__chip">Role needed</span>
+            <h3 class="partner-card__title">{card.title}</h3>
+            <p class="partner-card__copy">{card.copy}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+    <p class="partners__note">MedGuard has no formal institutional partners yet. A live pilot needs people and organisations to take these roles: community members, clinicians, public health and water and sanitation workers, and clinics or pharmacies that can receive referrals. Telecom partners are only needed if field work shows SMS or USSD is the right channel. Photos are stock images for illustration. They do not show MedGuard partners or participants.</p>
+  </div>
+</section>

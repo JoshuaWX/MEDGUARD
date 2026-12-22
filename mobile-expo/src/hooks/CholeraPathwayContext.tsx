@@ -17,7 +17,7 @@ type PathwayContextValue = {
   error: string | null;
   warningError: string | null;
   pointError: string | null;
-  refresh: () => Promise<void>;
+  refresh: (force?: boolean) => Promise<void>;
 };
 
 const CholeraPathwayContext = createContext<PathwayContextValue | null>(null);
@@ -59,7 +59,7 @@ export function CholeraPathwayProvider({ children }: React.PropsWithChildren) {
     setSelectedLga(normalizedLga);
   }, [selectedState, selectedLga]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (force = false) => {
     const currentRequest = ++requestId.current;
     if (!selectedState) {
       setWarnings(null);
@@ -77,8 +77,8 @@ export function CholeraPathwayProvider({ children }: React.PropsWithChildren) {
     setError(null);
     try {
     const [warningResult, pointResult] = await Promise.all([
-      fetchReviewedWarnings(selectedState, selectedLga, true),
-      fetchVerifiedResponsePoints(selectedState, selectedLga, true),
+      fetchReviewedWarnings(selectedState, selectedLga, true, { force }),
+      fetchVerifiedResponsePoints(selectedState, selectedLga, true, { force }),
     ]);
     if (currentRequest !== requestId.current) return;
     const resultArea = JSON.stringify([selectedState, selectedLga]);

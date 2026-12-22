@@ -1,32 +1,49 @@
 ---
-import Brand from './Brand.astro';
+import ResponsiveImage from './ResponsiveImage.astro';
 ---
 <footer class="site-footer">
-  <div class="shell site-footer__grid">
-    <div>
-      <Brand inverse />
-      <p class="site-footer__summary">A Nigeria-first training prototype connecting reviewed infectious-disease warnings to appropriate action and care.</p>
+  <div class="shell">
+    <div class="site-footer__grid">
+      <div class="footer-card">
+        <ResponsiveImage slug="family-sofa" alt="A family sitting together on a sofa at home" sizes="(max-width: 960px) 100vw, 34vw" width={1600} height={1067} />
+        <div class="footer-card__copy">
+          <p>Help us test one clear route from warning to care.</p>
+          <a class="button button--bright button--small" href="/#waitlist">Join the prototype <span class="button__arrow" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+      <div class="site-footer__cols">
+        <nav class="site-footer__col" aria-label="MedGuard">
+          <h4>MedGuard</h4>
+          <a href="/how-it-works">How it works</a>
+          <a href="/#app">The app</a>
+          <a href="/#replay">Training replay</a>
+          <a href="/safety">Safety</a>
+          <a href="/#faq">FAQ</a>
+        </nav>
+        <nav class="site-footer__col" aria-label="Get involved">
+          <h4>Get involved</h4>
+          <a href="/pilot">Pilot brief</a>
+          <a href="/#download">Download Android</a>
+          <a href="/#inquiry">Explore a pilot</a>
+          <a href="/#inquiry">Share a suggestion</a>
+          <a href="mailto:medguardng@gmail.com">Contact support</a>
+        </nav>
+        <nav class="site-footer__col" aria-label="Legal">
+          <h4>Legal</h4>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/safety">Safety approach</a>
+        </nav>
+        <div class="site-footer__newsletter">
+          <p>Prototype news, only when there is something to share.</p>
+          <a href="/#waitlist"><span>Join the prototype waitlist</span><span aria-hidden="true">→</span></a>
+        </div>
+      </div>
     </div>
-    <nav aria-label="Product">
-      <strong>Product</strong>
-      <a href="/how-it-works">How it works</a>
-      <a href="/pilot">Pilot brief</a>
-      <a href="/safety">Safety</a>
-      <a href="/#download">Download Android</a>
-      <a href="/#waitlist">Join the prototype</a>
-      <a href="/#inquiry">Explore a pilot</a>
-    </nav>
-    <nav aria-label="Legal and support">
-      <strong>Legal & support</strong>
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
-      <a href="/#inquiry">Share a suggestion</a>
-      <a href="mailto:medguardng@gmail.com">Contact support</a>
-    </nav>
+    <div class="site-footer__base">
+      <span>© {new Date().getFullYear()} MedGuard. All rights reserved.</span>
+      <span>Historical training prototype. Awareness only. Not diagnosis.</span>
+    </div>
+    <p class="site-footer__credits">Photos and video from Pexels and Unsplash contributors, used under their licences. They are for illustration only and do not show MedGuard partners, participants or results. <a href="/pilot">Public health photos on the pilot brief keep their Wikimedia Commons credits.</a></p>
   </div>
-  <div class="shell site-footer__base">
-    <span>© {new Date().getFullYear()} MedGuard. All rights reserved.</span>
-    <span>Historical training prototype · Awareness only · Not diagnosis</span>
-  </div>
-  <div class="shell site-footer__credits"><span>Real photographs are credited beside each image and used as public-health context only—not as MedGuard partners, participants or outcomes.</span><a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">Image-use licences</a></div>
 </footer>

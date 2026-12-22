@@ -25,8 +25,8 @@
   </div>
   <div class="field">
     <label for="inquiry-message">What would you like to explore?</label>
-    <textarea id="inquiry-message" name="message" minlength="20" maxlength="1500" rows="6" placeholder="Tell us about the community, pilot idea or product suggestion—without including anyone’s health information." required></textarea>
-    <small>20–1,500 characters. Do not include symptoms, diagnoses, medical records or another person’s details.</small>
+    <textarea id="inquiry-message" name="message" minlength="20" maxlength="1500" rows="6" placeholder="Tell us about the community, pilot idea or product suggestion, without including anyone’s health information." required></textarea>
+    <small>20 to 1,500 characters. Do not include symptoms, diagnoses, medical records or another person’s details.</small>
   </div>
   <div class="honeypot" aria-hidden="true" inert hidden>
     <label for="inquiry-company">Company website</label><input id="inquiry-company" name="company" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
@@ -35,7 +35,7 @@
     <input id="inquiry-consent" name="consent" type="checkbox" required />
     <span>I agree that MedGuard may use these details to review and reply to this inquiry. I have not included personal health information.</span>
   </label>
-  <button class="button button--light" type="submit" data-inquiry-submit>Send inquiry</button>
+  <button class="button button--primary" type="submit" data-inquiry-submit>Send inquiry</button>
   <p class="form-status" role="status" aria-live="polite" data-inquiry-status></p>
   <p class="form-footnote">Protected by validation, rate limits and duplicate controls. Read the <a href="/privacy">privacy notice</a>.</p>
 </form>
@@ -89,7 +89,7 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(friendlyError(result.error));
-        status.textContent = result.message || 'Thanks — your message has been received for review.';
+        status.textContent = result.message || 'Thanks. Your message has been received for review.';
         status.dataset.tone = 'success';
         form.reset();
       } catch (error) {

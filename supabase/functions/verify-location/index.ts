@@ -1,8 +1,12 @@
 import { serve } from 'std/http/server';
 import { corsHeaders } from '../_shared/cors.ts';
-import { createUserClient } from '../_shared/supabase.ts';
+import { createUserClient, tryCreateAdminClient } from '../_shared/supabase.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { detectNigerianState } from '../_shared/nigeria-geo.ts';
+import {
+  createSupabaseCacheStore,
+  withResponseCache,
+} from '../_shared/response-cache.ts';
 
 type VerifyLocationRequest = {
   latitude: number;
@@ -12,6 +16,10 @@ type VerifyLocationRequest = {
 };
 
 const VERIFY_LOCATION_RATE_LIMIT = { windowSeconds: 60, maxRequests: 20 };
+// Nominatim's usage policy is a hard 1 request/second across ALL users and
+// requires caching. Cache reverse-geocode results per ~1km grid cell for 30
+// days; the offline Nigeria polygon lookup is always the authoritative state.
+const REVERSE_GEOCODE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 const NIGERIAN_STATES: Record<string, string> = {
   abia: 'Abia', adamawa: 'Adamawa', 'akwa ibom': 'Akwa Ibom', anambra: 'Anambra',
@@ -38,10 +46,62 @@ function parseNumber(value: unknown): number | null {
   return Number.isFinite(numberValue) ? numberValue : null;
 }
 
-function canonicalNigerianState(value: unknown): string | null {
+function legacyCanonicalNigerianState(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const key = value.toLowerCase().replace(/\s+state$/i, '').replace(/\s+/g, ' ').trim();
   return NIGERIAN_STATES[key] ?? null;
+}
+
+async function reverseGeocode(latitude: number, longitude: number): Promise<{ state: string | null; address: string | null }> {
+  const nominatim = new URL('https://nominatim.openstreetmap.org/reverse');
+  nominatim.searchParams.set('format', 'jsonv2');
+  nominatim.searchParams.set('lat', String(latitude));
+  nominatim.searchParams.set('lon', String(longitude));
+  nominatim.searchParams.set('zoom', '10');
+  nominatim.searchParams.set('addressdetails', '1');
+
+  const reverseRes = await fetch(nominatim, {
+    headers: { 'User-Agent': 'MedGuard/1.0 (Supabase Edge Function)', Accept: 'application/json' },
+    signal: AbortSignal.timeout(2500),
+  });
+  // Throw on upstream failure so a transient timeout is never cached for 30 days.
+  if (!reverseRes.ok) throw new Error(`nominatim_${reverseRes.status}`);
+  const reverseJson: any = await reverseRes.json();
+  const addressParts = reverseJson?.address ?? {};
+  const state = legacyCanonicalNigerianState(
+    addressParts.state ?? addressParts.region ?? addressParts.state_district ?? addressParts.county ?? addressParts.province,
+  );
+  return {
+    state,
+    address: typeof reverseJson?.display_name === 'string' ? reverseJson.display_name : null,
+  };
+}
+
+const REVERSE_GEOCODE_FAILURE_TTL_SECONDS = 5 * 60;
+
+async function cachedReverseGeocode(latitude: number, longitude: number): Promise<{ state: string | null; address: string | null }> {
+  const gridLat = Math.round(latitude * 100) / 100;
+  const gridLon = Math.round(longitude * 100) / 100;
+  const cacheKey = `verify-location:reverse:${gridLat.toFixed(2)}|${gridLon.toFixed(2)}`;
+  const store = createSupabaseCacheStore(tryCreateAdminClient());
+  try {
+    const result = await withResponseCache(
+      store,
+      cacheKey,
+      { ttlSeconds: REVERSE_GEOCODE_TTL_SECONDS },
+      async () => ({ payload: await reverseGeocode(latitude, longitude) }),
+    );
+    return result.payload;
+  } catch {
+    // Negative-cache a brief failure so a slow/unreachable Nominatim is not
+    // retried on every location update. The offline Nigeria lookup is authoritative.
+    try {
+      await store?.set(cacheKey, { state: null, address: null, unavailable: true }, 503, REVERSE_GEOCODE_FAILURE_TTL_SECONDS);
+    } catch {
+      // best effort
+    }
+    return { state: null, address: null };
+  }
 }
 
 function parseObservedAt(value: unknown): string {
@@ -94,34 +154,12 @@ serve(async (req: Request) => {
       );
     }
 
-    let detectedState: string | null = null;
-    let address: string | null = null;
-    try {
-      const nominatim = new URL('https://nominatim.openstreetmap.org/reverse');
-      nominatim.searchParams.set('format', 'jsonv2');
-      nominatim.searchParams.set('lat', String(latitude));
-      nominatim.searchParams.set('lon', String(longitude));
-      nominatim.searchParams.set('zoom', '10');
-      nominatim.searchParams.set('addressdetails', '1');
-
-      const reverseRes = await fetch(nominatim, {
-        headers: { 'User-Agent': 'MedGuard/1.0 (Supabase Edge Function)', Accept: 'application/json' },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (reverseRes.ok) {
-        const reverseJson: any = await reverseRes.json();
-        const addressParts = reverseJson?.address ?? {};
-        detectedState = canonicalNigerianState(
-          addressParts.state ?? addressParts.region ?? addressParts.state_district ?? addressParts.county ?? addressParts.province,
-        );
-        address = typeof reverseJson?.display_name === 'string' ? reverseJson.display_name : null;
-      }
-    } catch {
-      // External reverse geocoding is best-effort; the offline Nigeria lookup below is authoritative for supported states.
-    }
-    if (!detectedState) {
-      detectedState = detectNigerianState(latitude, longitude);
-    }
+    // Reverse geocoding is cached per ~1km cell (Nominatim policy: 1 req/s and
+    // cache results). The offline Nigeria polygon lookup is authoritative for
+    // the state, so a cache/upstream failure never blocks verification.
+    const reverse = await cachedReverseGeocode(latitude, longitude);
+    let detectedState: string | null = detectNigerianState(latitude, longitude) ?? reverse.state;
+    const address = reverse.address;
     if (!detectedState) {
       return jsonResponse({ error: 'Location is outside a supported Nigerian state' }, { status: 422 });
     }

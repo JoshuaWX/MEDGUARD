@@ -1,0 +1,102 @@
+---
+const screens = [
+  { id: 'home', title: 'Home', text: 'What is happening in my area, and what can I do today.', image: '/media/app/app-home.png', icon: 'phone' },
+  { id: 'updates', title: 'Updates', text: 'The 2017 Kwara replay with its source, its exact LGAs and what to do.', image: '/media/app/app-updates.png', icon: 'doc' },
+  { id: 'area', title: 'Choose an area', text: 'Pick a state and an LGA. The app checks only the area named in the source.', image: '/media/app/app-area.png', icon: 'clock' },
+  { id: 'care', title: 'Care check', text: 'Simple questions about symptoms, checked with fixed rules.', image: '/media/app/app-care.png', icon: 'shield' },
+  { id: 'result', title: 'Result and referral', text: 'A clear next step and a labelled training response point, with a consent box before anything is sent.', image: '/media/app/app-response.png', icon: 'heart' },
+];
+const icons: Record<string, string> = {
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>',
+  doc: '<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  shield: '<path d="M12 3l7 3v5.5c0 4.6-3 7.8-7 9.5-4-1.7-7-4.9-7-9.5V6l7-3Z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
+};
+---
+<section class="appshow panel panel--light" id="app" aria-labelledby="app-title">
+  <div class="shell">
+    <span id="prototype" aria-hidden="true"></span>
+    <div class="appshow__grid">
+      <div class="appshow__copy" data-reveal>
+        <span class="eyebrow">The app</span>
+        <h2 id="app-title">Inside the training app</h2>
+        <p>These are real screens from the Android training build, set to Kwara. Tap a screen to see what each part does.</p>
+        <div class="appshow__tabs" role="tablist" aria-label="MedGuard app screens" aria-orientation="vertical" data-app-tabs>
+          {screens.map((screen, index) => (
+            <button
+              class="app-tab"
+              type="button"
+              role="tab"
+              id={`app-tab-${screen.id}`}
+              aria-controls="appshow-panel"
+              aria-selected={index === 0 ? 'true' : 'false'}
+              tabindex={index === 0 ? 0 : -1}
+              data-app-tab={index}
+            >
+              <span class="app-tab__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" set:html={icons[screen.icon]} />
+              </span>
+              <span>
+                <span class="app-tab__title">{screen.title}</span>
+                <span class="app-tab__text">{screen.text}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div class="appshow__note">
+          <a class="button button--dark" href="#download">See the training prototype <span class="button__arrow" aria-hidden="true">→</span></a>
+        </div>
+        <p class="timeline__disclaimer">Real screens from the Android training build. The 2017 Kwara data is a historical training replay. No real patient data is shown.</p>
+      </div>
+      <div class="appshow__stage" data-reveal>
+        <div class="phone">
+          <div class="phone__screen" id="appshow-panel" role="tabpanel" aria-labelledby="app-tab-home">
+            {screens.map((screen, index) => (
+              <img
+                class={index === 0 ? 'is-active' : undefined}
+                src={screen.image}
+                alt={`MedGuard app screen: ${screen.title}`}
+                width="822"
+                height="1784"
+                loading={index === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                data-app-img={index}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const group = document.querySelector<HTMLElement>('[data-app-tabs]');
+  if (group) {
+    const tabs = [...group.querySelectorAll<HTMLButtonElement>('[data-app-tab]')];
+    const images = [...document.querySelectorAll<HTMLImageElement>('[data-app-img]')];
+    const panel = document.querySelector<HTMLElement>('#appshow-panel');
+    const select = (index: number, focus = false) => {
+      tabs.forEach((tab, i) => {
+        const active = i === index;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focus) tab.focus();
+      });
+      images.forEach((image, i) => image.classList.toggle('is-active', i === index));
+      const tab = tabs[index];
+      if (tab && panel) panel.setAttribute('aria-labelledby', tab.id);
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => select(index));
+      tab.addEventListener('keydown', (event) => {
+        if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+          : (index + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        select(next, true);
+      });
+    });
+  }
+</script>
