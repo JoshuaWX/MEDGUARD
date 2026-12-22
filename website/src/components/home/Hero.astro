@@ -53,7 +53,7 @@ import ResponsiveImage from '../ResponsiveImage.astro';
         slides.forEach((slide, i) => {
           slide.classList.toggle('is-active', i === index);
           const video = slide.querySelector<HTMLVideoElement>('video');
-          if (video && video.src) {
+          if (video) {
             if (i === index) video.play().catch(() => {});
             else video.pause();
           }

@@ -83,12 +83,14 @@ const closingWords = [
   const closingWords = closing ? [...closing.querySelectorAll<HTMLElement>('.wyw')] : [];
   const stats = document.querySelector<HTMLElement>('[data-why-card] [data-counters]');
 
-  // Count the stats up once the card reaches its final state.
+  // Count the stats up once they are actually in view. Desktop triggers this at the end
+  // of the sticky scroll; narrow layouts use an observer because the card is not sticky.
   const format = (value: number) => value.toLocaleString('en-US');
   let counted = false;
   const countUp = () => {
     if (counted || !stats) return;
     counted = true;
+    statsObserver?.disconnect();
     if (reduced.matches) return;
     stats.querySelectorAll<HTMLElement>('[data-count]').forEach((element) => {
       const target = Number(element.dataset.count);
@@ -106,6 +108,11 @@ const closingWords = [
       requestAnimationFrame(tick);
     });
   };
+  const statsObserver = stats && 'IntersectionObserver' in window
+    ? new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) countUp();
+      }, { threshold: 0.35 })
+    : null;
 
   const update = () => {
     const narrow = innerWidth <= 960;
@@ -126,7 +133,10 @@ const closingWords = [
       questions.forEach((question) => { question.classList.add('is-on'); question.classList.remove('is-past'); });
       closingWords.forEach((word) => word.classList.add('is-on'));
       stats?.classList.add('is-visible');
-      countUp();
+      if (narrow && !reduced.matches) {
+        if (statsObserver) statsObserver.observe(stats as HTMLElement);
+        else countUp();
+      }
       return;
     }
     const rect = story.getBoundingClientRect();

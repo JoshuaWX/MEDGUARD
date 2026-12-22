@@ -10,7 +10,6 @@ const readHomepage = async () => {
   const sections = (await readdir(sectionDir)).filter((name) => name.endsWith('.astro')).sort();
   const parts = await Promise.all([
     read('../src/pages/index.astro'),
-    read('../src/components/ProductShowcase.astro'),
     read('../src/components/PrototypeDownload.astro'),
     ...sections.map((name) => read(`../src/components/home/${name}`)),
   ]);
@@ -91,9 +90,9 @@ test('inquiry UI warns against sharing health information', async () => {
 });
 
 test('evidence facts stay dated, sourced and separate from MedGuard impact', async () => {
-  const evidence = await read('../src/components/EvidencePanel.astro');
-  for (const phrase of ['41%', '27%', '10,837', '2024', 'World Bank / ITU', 'GSMA', 'WHO situation report', 'not MedGuard activity, forecasts or impact results']) {
-    assert.match(evidence, new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const evidence = await read('../src/components/home/WhyPanel.astro');
+  for (const phrase of ["count: '41'", "count: '27'", '10,837', '2024', 'World Bank and ITU', 'GSMA', 'WHO situation report', 'not MedGuard results']) {
+    assert.ok(evidence.includes(phrase), `Missing evidence fact: ${phrase}`);
   }
   assert.match(evidence, /data\.worldbank\.org/);
   assert.match(evidence, /gsma\.com/);
@@ -202,6 +201,58 @@ test('website copy uses plain sentences without dash or dot separators', async (
       assert.equal(source.includes(mark), false, `Separator "${mark}" found in ${file}`);
     }
   }
+});
+
+test('why panel content stays visible without javascript', async () => {
+  const css = await read('../src/styles/global.css');
+  assert.doesNotMatch(css, /^\s*\.why__q\s*\{[^}]*opacity:\s*0;/m, 'Questions hide without js-motion');
+  assert.doesNotMatch(css, /^\s*\.why__closing \.wyw\s*\{[^}]*opacity:\s*0;/m, 'Closing line hides without js-motion');
+  assert.doesNotMatch(css, /^\s*\.why__stats\s*\{[^}]*opacity:\s*0;/m, 'Stats hide without js-motion');
+  assert.doesNotMatch(css, /^\s*\.wyw\s*\{[^}]*rgb\(255 255 255 \/ 22%\)/m, 'Heading words dim without js-motion');
+  assert.match(css, /html\.js-motion \.why__q\b/);
+  assert.match(css, /html\.js-motion \.why__closing \.wyw\b/);
+  assert.match(css, /html\.js-motion \.why__stats\b/);
+  assert.match(css, /html\.js-motion \.wyw\b/);
+});
+
+test('clinical review claims stay accurate for the training build', async () => {
+  const faq = await read('../src/data/faq.ts');
+  const safety = await read('../src/pages/safety.astro');
+  const pilot = await read('../src/pages/pilot.astro');
+  assert.doesNotMatch(faq, /clinicians have reviewed/i);
+  assert.match(faq, /needs? independent clinical review/i);
+  assert.doesNotMatch(safety, /reviewed care check/i);
+  assert.doesNotMatch(pilot, /reviewed urgent care route/i);
+});
+
+test('every replay stage and trust step names its training context', async () => {
+  const timeline = await read('../src/components/home/Timeline.astro');
+  const stageLines = timeline.split('\n').filter((line) => /^\s*\{\s*title:/.test(line));
+  assert.equal(stageLines.length, 6);
+  for (const line of stageLines) {
+    assert.match(line, /training|simulated/i, `Replay stage lacks training qualifier: ${line.slice(0, 60)}`);
+  }
+  const steps = await read('../src/components/home/Steps.astro');
+  assert.match(steps, /In a live pilot/i);
+  assert.match(steps, /simulated/i);
+  assert.doesNotMatch(steps, /verified response point/i);
+  const showcase = await read('../src/components/home/AppShowcase.astro');
+  assert.match(showcase, /training response point/i);
+});
+
+test('subscribe handoff clears stored email and does not override the inquiry tab', async () => {
+  const header = await read('../src/components/SiteHeader.astro');
+  const signup = await read('../src/components/home/SignupTabs.astro');
+  assert.match(header, /sessionStorage\.removeItem\('medguard:subscribe-email'\)/);
+  assert.match(header, /waitlistEmail\.focus\(/);
+  assert.doesNotMatch(header, /consent \?\? waitlistEmail/);
+  assert.match(signup, /location\.hash !== '#inquiry'/);
+});
+
+test('small screen stat counters wait until they are scrolled into view', async () => {
+  const why = await read('../src/components/home/WhyPanel.astro');
+  assert.match(why, /new IntersectionObserver/);
+  assert.doesNotMatch(why, /stats\?\.classList\.add\('is-visible'\);\s*countUp\(\);\s*return;/);
 });
 
 test('app showcase and steps use real app screenshots', async () => {

@@ -69,12 +69,13 @@ import InquiryForm from '../InquiryForm.astro';
     });
 
     // If someone used the top subscribe strip, carry their email into the waitlist form.
+    // A direct link to the inquiry tab always wins over the saved email.
     try {
       const saved = sessionStorage.getItem('medguard:subscribe-email');
       const emailInput = document.querySelector<HTMLInputElement>('#waitlist-email');
-      if (saved && emailInput && !emailInput.value) {
+      if (saved && emailInput && !emailInput.value && location.hash !== '#inquiry') {
         emailInput.value = saved;
-        select(0);
+        if (location.hash !== '#waitlist') select(0);
         sessionStorage.removeItem('medguard:subscribe-email');
       }
     } catch { /* storage unavailable */ }
