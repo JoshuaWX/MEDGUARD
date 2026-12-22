@@ -73,7 +73,7 @@ export default function UpdatesScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <PathwayHeader eyebrow="Reviewed health information" title="Updates" onOpenAccount={() => navigation.navigate('Account')} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]} refreshControl={<RefreshControl refreshing={pathway.loading} onRefresh={pathway.refresh} tintColor={colors.primary} />}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]} refreshControl={<RefreshControl refreshing={pathway.loading} onRefresh={() => void pathway.refresh(true)} tintColor={colors.primary} />}>
         <Pressable onPress={() => setAreaOpen(true)} style={[styles.area, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Icon name="map-pin" color={colors.primary} /><View style={{ flex: 1 }}><Text style={[styles.areaLabel, { color: colors.textMuted }]}>CHECKING</Text><Text style={[styles.areaValue, { color: colors.text }]}>{pathway.selectedState ? `${pathway.selectedState}${pathway.selectedLga ? ` · ${pathway.selectedLga}` : ''}` : 'No area chosen'}</Text></View><Text style={[styles.change, { color: colors.primary }]}>Change</Text>
         </Pressable>

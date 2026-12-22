@@ -53,9 +53,10 @@ function sleep(ms: number): Promise<void> {
 
 /**
  * Invoke a Supabase Edge Function with timeout, cancellation, and retry support.
- * 
+ *
  * PERFORMANCE FEATURES:
- * - Configurable timeout to prevent hanging requests
+ * - Configurable timeout to prevent hanging requests (passed to the underlying
+ *   fetch so the socket is actually aborted, not just raced)
  * - AbortController support for request cancellation (e.g., when user leaves screen)
  * - Automatic retry with exponential backoff for transient errors
  * - Non-blocking: returns immediately on cancellation
@@ -67,7 +68,7 @@ export async function invokeEdgeFunction<T>(
 ): Promise<{ data: T | null; error: Error | null }> {
   const timeout = options?.timeout ?? DEFAULT_TIMEOUT_MS;
   const maxRetries = options?.retries ?? 0;
-  
+
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -87,33 +88,25 @@ export async function invokeEdgeFunction<T>(
         headers.Authorization = `Bearer ${token}`;
       }
 
-      // Create a timeout promise
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        const id = setTimeout(() => {
-          reject(new Error(`Request timed out after ${timeout}ms`));
-        }, timeout);
-        
-        // Clear timeout if request is aborted
-        options?.signal?.addEventListener('abort', () => {
-          clearTimeout(id);
-          reject(new Error('Request cancelled'));
-        });
+      // Pass timeout + signal straight through to functions-js (which aborts
+      // the underlying fetch). The previous Promise.race left the request and
+      // its timer alive after a timeout.
+      const { data, error } = await supabase.functions.invoke(name, {
+        body,
+        headers,
+        timeout,
+        ...(options?.signal ? { signal: options.signal } : {}),
       });
-
-      // Race between the actual request and timeout
-      const result = await Promise.race([
-        supabase.functions.invoke(name, {
-          body,
-          headers,
-        }),
-        timeoutPromise,
-      ]);
-      
-      const { data, error } = result as { data: T | null; error: Error | null };
 
       if (error) {
         const anyErr: any = error as any;
         const status = typeof anyErr?.context?.status === 'number' ? anyErr.context.status : null;
+        const aborted = Boolean(options?.signal?.aborted) ||
+          String(anyErr?.message || '').toLowerCase().includes('abort');
+
+        if (aborted) {
+          return { data: null, error: new Error('Request cancelled') };
+        }
 
         // Check if we should retry
         if (attempt < maxRetries && isRetryableError(anyErr)) {
@@ -160,8 +153,8 @@ export async function invokeEdgeFunction<T>(
   }
 
   // If we exhausted retries
-  return { 
-    data: null, 
+  return {
+    data: null,
     error: new Error(toUserMessage(lastError || 'Request failed after retries', 'general'))
   };
 }

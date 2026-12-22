@@ -29,15 +29,7 @@ const snapshot = JSON.parse(await Deno.readTextFile(snapshotUrl)) as {
   version: string;
 };
 
-/**
- * Extract the balanced `{ ... }` block that immediately follows a marker.
- * Used to isolate the response object literal and nested literals.
- */
-function extractBlockAfter(text: string, marker: string): string {
-  const start = text.indexOf(marker);
-  if (start === -1) throw new Error(`marker not found: ${marker}`);
-  const braceStart = text.indexOf('{', start);
-  if (braceStart === -1) throw new Error(`no opening brace after marker: ${marker}`);
+function extractBalancedBlock(text: string, braceStart: number): string {
   let depth = 0;
   for (let i = braceStart; i < text.length; i++) {
     const ch = text[i];
@@ -47,7 +39,19 @@ function extractBlockAfter(text: string, marker: string): string {
       if (depth === 0) return text.slice(braceStart, i + 1);
     }
   }
-  throw new Error(`unbalanced braces after marker: ${marker}`);
+  throw new Error('unbalanced braces');
+}
+
+/**
+ * Extract the balanced `{ ... }` block that immediately follows a marker.
+ * Used to isolate the response object literal and nested literals.
+ */
+function extractBlockAfter(text: string, marker: string): string {
+  const start = text.indexOf(marker);
+  if (start === -1) throw new Error(`marker not found: ${marker}`);
+  const braceStart = text.indexOf('{', start);
+  if (braceStart === -1) throw new Error(`no opening brace after marker: ${marker}`);
+  return extractBalancedBlock(text, braceStart);
 }
 
 /** Return the top-level keys declared directly inside an object-literal string. */
@@ -103,8 +107,11 @@ Deno.test('intel response: top-level keys match frozen contract', () => {
 });
 
 Deno.test('intel response: location sub-keys are stable', () => {
-  const block = extractBlockAfter(source, 'location: {');
-  const keys = topLevelKeys('{' + block.slice(1));
+  // Anchor inside the response literal (there is another `location: { lat, lon }`
+  // object in the AQI request body earlier in the file).
+  const responseBlock = extractBlockAfter(source, 'const response = ');
+  const locationBlock = extractBlockAfter(responseBlock, 'location: {');
+  const keys = topLevelKeys(locationBlock);
   for (const required of snapshot.location) {
     if (!keys.includes(required)) {
       throw new Error(`location.${required} missing from response contract`);
@@ -155,14 +162,15 @@ Deno.test('intel response: brain field is present and additive', () => {
 });
 
 Deno.test('intel: personalBrain is never written to the shared cache', () => {
-  // The cache upsert must store `response` (area-only), and personalBrain must
-  // only be attached via attachPersonalBrain on the returned payload.
-  const upsertIdx = source.indexOf('.from(\'intel_cache\')');
-  assertEquals(upsertIdx > -1, true, 'intel_cache upsert not found');
-  const upsertRegion = source.slice(upsertIdx, upsertIdx + 400);
-  if (upsertRegion.includes('personalBrain')) {
-    throw new Error('personalBrain must NOT be written to intel_cache.');
+  // The cached area payload is the `const response = { ... }` literal. It must
+  // not contain personalBrain; personalBrain is only attached AFTER the cache
+  // lookup via attachPersonalBrain on the returned payload.
+  const responseBlock = extractBlockAfter(source, 'const response = ');
+  if (responseBlock.includes('personalBrain')) {
+    throw new Error('personalBrain must NOT be part of the cached area response.');
   }
-  // personalBrain is only introduced by the attach helper.
-  assertEquals(source.includes('attachPersonalBrain'), true);
+  const callIdx = source.lastIndexOf('withResponseCache(');
+  assertEquals(callIdx > source.indexOf('const response = '), true, 'withResponseCache call not found after response builder');
+  const afterCache = source.slice(callIdx);
+  assertEquals(afterCache.includes('attachPersonalBrain('), true);
 });

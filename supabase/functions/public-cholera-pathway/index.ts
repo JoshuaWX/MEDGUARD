@@ -3,6 +3,12 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { createAdminClient, createUserClient } from '../_shared/supabase.ts';
 import {
+  createSupabaseCacheStore,
+  publicCacheHeaders,
+  withResponseCache,
+  type CacheState,
+} from '../_shared/response-cache.ts';
+import {
   assessCholeraUrgency,
   CHOLERA_RULE_VERSION,
   publicWarningState,
@@ -33,6 +39,21 @@ function response(body: unknown, status = 200, extraHeaders: HeadersInit = {}) {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extraHeaders },
   });
+}
+
+// Public read responses (reviewed warnings, verified response points) change
+// rarely and are fetched on every app open/area change. Cache them briefly at
+// the edge + CDN; writes and urgency checks stay uncached.
+const WARNINGS_CACHE_TTL_SECONDS = 60;
+const RESPONSE_POINTS_CACHE_TTL_SECONDS = 300;
+const PUBLIC_READ_STALE_SECONDS = 600;
+
+function cachedReadResponse(body: unknown, cache: CacheState, ttlSeconds: number) {
+  return response(body, 200, publicCacheHeaders(cache, ttlSeconds, PUBLIC_READ_STALE_SECONDS));
+}
+
+function readCacheKey(prefix: string, parts: Array<string | boolean | null | undefined>) {
+  return `${prefix}:${parts.map((part) => String(part ?? '').trim().toLowerCase()).join('|')}`;
 }
 
 function boundedString(value: unknown, max: number): string | null {
@@ -70,13 +91,7 @@ async function authenticatedUser(request: Request) {
   return data.user;
 }
 
-async function readWarnings(request: PublicRequest) {
-  const state = boundedString(request.state, 80);
-  const lga = boundedString(request.lga, 120);
-  const locale = boundedString(request.locale, 12) ?? 'en';
-  const includeTraining = request.includeTraining === true;
-  if (!state) return response({ error: 'Choose a state to view reviewed information.' }, 400);
-
+async function loadWarnings(state: string, lga: string | null, locale: string, includeTraining: boolean) {
   const client = createAdminClient();
   let query = client
     .from('pathway_reviewed_warnings')
@@ -113,7 +128,7 @@ async function readWarnings(request: PublicRequest) {
       guide: (guides ?? []).find((guide) => guide.id === warning.action_guide_version_id) ?? null,
     };
   });
-  return response({
+  return {
     state: publicWarningState({ hasCurrentWarning: items.some((item) => !item.is_training), sourceAvailable: true, isStale: false }),
     area: { state, lga },
     warnings: items,
@@ -121,16 +136,31 @@ async function readWarnings(request: PublicRequest) {
     absenceNote: items.some((item) => !item.is_training)
       ? null
       : 'No current reviewed warning was found for this area. That does not mean disease is absent.',
-  });
+  };
 }
 
-async function readResponsePoints(request: PublicRequest) {
+async function readWarnings(request: PublicRequest) {
   const state = boundedString(request.state, 80);
   const lga = boundedString(request.lga, 120);
+  const locale = boundedString(request.locale, 12) ?? 'en';
   const includeTraining = request.includeTraining === true;
-  if (!state) return response({ error: 'Choose a state to view care options.' }, 400);
+  if (!state) return response({ error: 'Choose a state to view reviewed information.' }, 400);
+
+  const admin = createAdminClient();
+  const store = createSupabaseCacheStore(admin);
+  const cacheKey = readCacheKey('cholera:warnings', [state, lga, locale, includeTraining]);
+  const result = await withResponseCache(
+    store,
+    cacheKey,
+    { ttlSeconds: WARNINGS_CACHE_TTL_SECONDS, staleTtlSeconds: PUBLIC_READ_STALE_SECONDS },
+    async () => ({ payload: await loadWarnings(state, lga, locale, includeTraining) }),
+  );
+  return cachedReadResponse(result.payload, result.cache, WARNINGS_CACHE_TTL_SECONDS);
+}
+
+async function loadResponsePoints(state: string, lga: string | null, includeTraining: boolean) {
   const client = createAdminClient();
-  let query = client
+  const query = client
     .from('pathway_response_points')
     .select('id,organization_id,name,state,lga,address,latitude,longitude,phone,directions_url,verification_status,last_verified_at,verification_expires_at')
     .ilike('state', state)
@@ -161,7 +191,7 @@ async function readResponsePoints(request: PublicRequest) {
       : capability.status === 'available');
   });
   const prepared = visible.filter((point) => activeCapabilities.some((capability) => capability.response_point_id === point.id));
-  return response({
+  return {
     responsePoints: prepared.map((point) => ({
       ...point,
       capabilities: activeCapabilities.filter((capability) => capability.response_point_id === point.id),
@@ -169,7 +199,24 @@ async function readResponsePoints(request: PublicRequest) {
     })),
     checkedAt: new Date().toISOString(),
     unavailableNote: prepared.length ? null : 'No currently verified cholera response point is available for this area. Use the official contact route or seek care at the nearest health facility.',
-  });
+  };
+}
+
+async function readResponsePoints(request: PublicRequest) {
+  const state = boundedString(request.state, 80);
+  const lga = boundedString(request.lga, 120);
+  const includeTraining = request.includeTraining === true;
+  if (!state) return response({ error: 'Choose a state to view care options.' }, 400);
+  const admin = createAdminClient();
+  const store = createSupabaseCacheStore(admin);
+  const cacheKey = readCacheKey('cholera:response_points', [state, lga, includeTraining]);
+  const result = await withResponseCache(
+    store,
+    cacheKey,
+    { ttlSeconds: RESPONSE_POINTS_CACHE_TTL_SECONDS, staleTtlSeconds: PUBLIC_READ_STALE_SECONDS },
+    async () => ({ payload: await loadResponsePoints(state, lga, includeTraining) }),
+  );
+  return cachedReadResponse(result.payload, result.cache, RESPONSE_POINTS_CACHE_TTL_SECONDS);
 }
 
 async function createHandoff(request: Request, input: PublicRequest) {

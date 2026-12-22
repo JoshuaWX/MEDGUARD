@@ -1,7 +1,12 @@
 import { serve } from 'std/http/server';
 import { corsHeaders } from '../_shared/cors.ts';
-import { createUserClient } from '../_shared/supabase.ts';
+import { createUserClient, tryCreateAdminClient } from '../_shared/supabase.ts';
 import { enforceRateLimit } from '../_shared/rate-limit.ts';
+import {
+  createSupabaseCacheStore,
+  publicCacheHeaders,
+  withResponseCache,
+} from '../_shared/response-cache.ts';
 import { getTreatmentCentres } from './treatmentCentres.ts';
 
 type FacilityType = 'all' | 'clinic' | 'pharmacy';
@@ -28,6 +33,11 @@ const NEARBY_RATE_LIMIT = {
   windowSeconds: 60,
   maxRequests: 24,
 };
+// OSM facilities change slowly and Overpass is a shared, rate-limited public
+// resource. Cache per ~100m grid cell for 30 minutes (with 6h stale-if-error).
+const NEARBY_CACHE_TTL_SECONDS = 30 * 60;
+const NEARBY_EMPTY_CACHE_TTL_SECONDS = 2 * 60;
+const NEARBY_CACHE_STALE_SECONDS = 6 * 60 * 60;
 const OVERPASS_TIMEOUT_MS = 12_000;
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -226,82 +236,123 @@ serve(async (req: Request) => {
       );
     }
 
-    const query = buildOverpassQuery(latitude, longitude, radius, type, treatmentMode);
-    const overpassRes = await fetchOverpass(query);
-    if (!overpassRes) return jsonResponse({ error: 'Facility provider is temporarily unavailable. Try again shortly.' }, { status: 503 });
+    const gridLat = Math.round(latitude * 1000) / 1000;
+    const gridLon = Math.round(longitude * 1000) / 1000;
+    const cacheKey = `nearby-facilities:${gridLat.toFixed(3)}|${gridLon.toFixed(3)}|${radius}|${type}|${disease}`;
 
-    const overpassData = (await overpassRes.json().catch(() => ({}))) as { elements?: OverpassElement[] };
-    const elements = overpassData.elements || [];
+    const buildPayload = async () => {
+      const query = buildOverpassQuery(latitude, longitude, radius, type, treatmentMode);
+      const overpassRes = await fetchOverpass(query);
+      if (!overpassRes) {
+        const unavailable = new Error('Facility provider is temporarily unavailable. Try again shortly.');
+        (unavailable as Error & { code?: string }).code = 'provider_unavailable';
+        throw unavailable;
+      }
 
-    const osmFacilities = elements
-      .map((el) => {
-        const point = el.type === 'node'
-          ? { lat: el.lat, lon: el.lon }
-          : { lat: el.center?.lat, lon: el.center?.lon };
-        if (!point.lat || !point.lon) return null;
+      const overpassData = (await overpassRes.json().catch(() => ({}))) as { elements?: OverpassElement[] };
+      const elements = overpassData.elements || [];
 
-        const tags = el.tags || {};
-        const name = tags.name || tags.operator || tags.brand || 'Health Facility';
-        const kind = classifyFacility(tags);
-        const distanceMeters = Math.round(haversineMeters(latitude, longitude, point.lat, point.lon));
+      const osmFacilities = elements
+        .map((el) => {
+          const point = el.type === 'node'
+            ? { lat: el.lat, lon: el.lon }
+            : { lat: el.center?.lat, lon: el.center?.lon };
+          if (!point.lat || !point.lon) return null;
 
-        return {
-          id: `${el.type}-${el.id}`,
-          name,
-          kind,
-          latitude: point.lat,
-          longitude: point.lon,
-          address: formatAddress(tags),
-          distanceMeters,
-          source: 'OpenStreetMap/Overpass',
-          description: null as string | null,
-          phone: extractPhone(tags),
-          directionsQuery: null as string | null,
-          ncdcDesignated: false,
-        };
-      })
-      .filter((v): v is NonNullable<typeof v> => Boolean(v))
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)
-      .slice(0, 60);
+          const tags = el.tags || {};
+          const name = tags.name || tags.operator || tags.brand || 'Health Facility';
+          const kind = classifyFacility(tags);
+          const distanceMeters = Math.round(haversineMeters(latitude, longitude, point.lat, point.lon));
 
-    // Treatment mode: prepend curated NCDC-designated centres (authoritative,
-    // always shown first regardless of distance), then the nearby hospitals.
-    const curated = treatmentMode
-      ? getTreatmentCentres(disease)
-          .map((c) => ({
-            id: c.id,
-            name: c.name,
-            kind: 'clinic' as const,
-            latitude: c.latitude,
-            longitude: c.longitude,
-            address: `${c.state} State`,
-            distanceMeters: Math.round(haversineMeters(latitude, longitude, c.latitude, c.longitude)),
-            source: c.source,
-            description: c.description,
-            phone: c.phone ?? null,
-            directionsQuery: c.directionsQuery,
-            ncdcDesignated: true,
-          }))
-          .sort((a, b) => a.distanceMeters - b.distanceMeters)
-      : [];
+          return {
+            id: `${el.type}-${el.id}`,
+            name,
+            kind,
+            latitude: point.lat,
+            longitude: point.lon,
+            address: formatAddress(tags),
+            distanceMeters,
+            source: 'OpenStreetMap/Overpass',
+            description: null as string | null,
+            phone: extractPhone(tags),
+            directionsQuery: null as string | null,
+            ncdcDesignated: false,
+          };
+        })
+        .filter((v): v is NonNullable<typeof v> => Boolean(v))
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .slice(0, 60);
 
-    const curatedIds = new Set(curated.map((c) => c.id));
-    const facilities = [
-      ...curated,
-      ...osmFacilities.filter((f) => !curatedIds.has(f.id)),
-    ];
+      // Treatment mode: prepend curated NCDC-designated centres (authoritative,
+      // always shown first regardless of distance), then the nearby hospitals.
+      const curated = treatmentMode
+        ? getTreatmentCentres(disease)
+            .map((c) => ({
+              id: c.id,
+              name: c.name,
+              kind: 'clinic' as const,
+              latitude: c.latitude,
+              longitude: c.longitude,
+              address: `${c.state} State`,
+              distanceMeters: Math.round(haversineMeters(latitude, longitude, c.latitude, c.longitude)),
+              source: c.source,
+              description: c.description,
+              phone: c.phone ?? null,
+              directionsQuery: c.directionsQuery,
+              ncdcDesignated: true,
+            }))
+            .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        : [];
 
-    return jsonResponse({
-      facilities,
-      query: {
-        latitude,
-        longitude,
-        radiusMeters: radius,
-        type,
-        disease: disease || null,
-      },
-      generatedAt: new Date().toISOString(),
-    });
+      const curatedIds = new Set(curated.map((c) => c.id));
+      const facilities = [
+        ...curated,
+        ...osmFacilities.filter((f) => !curatedIds.has(f.id)),
+      ];
+
+      return {
+        payload: {
+          facilities,
+          query: {
+            latitude,
+            longitude,
+            radiusMeters: radius,
+            type,
+            disease: disease || null,
+          },
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    };
+
+    const store = createSupabaseCacheStore(tryCreateAdminClient());
+    try {
+      const result = await withResponseCache(
+        store,
+        cacheKey,
+        {
+          ttlSeconds: NEARBY_CACHE_TTL_SECONDS,
+          staleTtlSeconds: NEARBY_CACHE_STALE_SECONDS,
+          // An empty result may be a real rural gap or a transient empty
+          // Overpass response — cache it only briefly so it never sticks.
+          ttlFor: (payload) => {
+            const facilities = (payload as { facilities?: unknown[] }).facilities;
+            return Array.isArray(facilities) && facilities.length > 0
+              ? NEARBY_CACHE_TTL_SECONDS
+              : NEARBY_EMPTY_CACHE_TTL_SECONDS;
+          },
+        },
+        buildPayload,
+      );
+      return jsonResponse(result.payload, {
+        headers: publicCacheHeaders(result.cache, NEARBY_CACHE_TTL_SECONDS, 300),
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'provider_unavailable') {
+        return jsonResponse({ error: 'Facility provider is temporarily unavailable. Try again shortly.' }, { status: 503 });
+      }
+      throw error;
+    }
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     return jsonResponse({ error: msg || 'Unexpected error' }, { status: 500 });

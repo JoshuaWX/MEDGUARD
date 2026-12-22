@@ -27,7 +27,7 @@ export default function HomeScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <PathwayHeader eyebrow={firstName ? `Hello, ${firstName}` : 'MedGuard'} title="What do you need today?" onOpenAccount={() => navigation.navigate('Account')} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={pathway.loading} onRefresh={pathway.refresh} tintColor={colors.primary} />}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={pathway.loading} onRefresh={() => void pathway.refresh(true)} tintColor={colors.primary} />}>
         <Animated.View entering={FadeInDown.duration(360)} style={styles.primaryGrid}>
           <Card variant="accent" style={styles.pathCard} onPress={() => navigation.navigate('Updates')}>
             <View style={[styles.iconWell, { backgroundColor: colors.surface }]}><Icon name="bell" color={colors.primary} size={25} /></View>
